@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { OrganizationRepository } from '../../src/modules/organizations/organization.repository';
 import { app, nestApp } from '../helpers/app';
 import { createUserAndLogin } from '../helpers/auth';
@@ -88,6 +88,33 @@ describe('Organization API Integration Tests (/api/v1/organizations)', () => {
 
       expect(duplicate.status).toBe(409);
       expect(duplicate.body.message).toContain('already exists');
+    });
+
+    it('should return 409 when a concurrent request takes the slug first', async () => {
+      const superAdmin = await createUserAndLogin({ role: 'super_admin' });
+      await organizationRepository.create({ name: 'Race Co', slug: 'race-co' });
+      // The pre-insert check misses the existing row, as it would during a race.
+      vi.spyOn(organizationRepository, 'findBySlug').mockResolvedValueOnce(null);
+
+      const response = await request(app)
+        .post('/api/v1/organizations')
+        .set('Authorization', superAdmin.authHeader)
+        .send({ name: 'Race Company', slug: 'race-co' });
+
+      expect(response.status).toBe(409);
+      expect(response.body.message).toBe("Organization with slug 'race-co' already exists");
+    });
+
+    it('should return 400 when no slug can be generated from the name', async () => {
+      const superAdmin = await createUserAndLogin({ role: 'super_admin' });
+
+      const response = await request(app)
+        .post('/api/v1/organizations')
+        .set('Authorization', superAdmin.authHeader)
+        .send({ name: '東京株式会社' });
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toContain('provide a slug');
     });
 
     it('should return 403 when org_admin attempts to create an organization', async () => {

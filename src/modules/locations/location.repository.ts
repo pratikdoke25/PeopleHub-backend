@@ -2,11 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { DataSource, type FindOptionsWhere, type Repository } from 'typeorm';
 import { Location } from './entities/location.entity';
 
-export type NewLocation = Pick<
+type NewLocation = Pick<
   Location,
   'name' | 'organizationId' | 'address' | 'city' | 'state' | 'country' | 'postalCode'
 >;
-export type LocationChanges = Partial<Omit<NewLocation, 'organizationId'>>;
+type LocationChanges = Partial<Omit<NewLocation, 'organizationId'>>;
 
 @Injectable()
 export class LocationRepository {

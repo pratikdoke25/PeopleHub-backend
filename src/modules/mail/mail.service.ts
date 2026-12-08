@@ -3,14 +3,21 @@ import nodemailer, { type Transporter } from 'nodemailer';
 import { appConfig, type AppConfig } from '../../config/app.config';
 import { logger } from '../../common/logger/logger';
 
-export interface SendOtpEmailOptions {
+/** Escapes text for use in HTML, so a name like `<b>x</b>` is shown as written, not as markup. */
+const escapeHtml = (text: string): string =>
+  text.replace(
+    /[&<>"']/g,
+    (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!,
+  );
+
+interface SendOtpEmailOptions {
   to: string;
   name: string;
   otp: string;
   expiresInSeconds?: number;
 }
 
-export interface SentMailRecord {
+interface SentMailRecord {
   to: string;
   name: string;
   otp: string;
@@ -89,7 +96,7 @@ export class MailService {
           </tr>
           <tr>
             <td style="padding: 32px;">
-              <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 24px;">Hello <strong>${name}</strong>,</p>
+              <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 24px;">Hello <strong>${escapeHtml(name)}</strong>,</p>
               <p style="margin: 0 0 24px 0; font-size: 15px; line-height: 22px; color: #475569;">
                 Use the verification code below to finish signing in to your account.
               </p>

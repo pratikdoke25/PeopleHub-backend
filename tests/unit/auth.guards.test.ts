@@ -153,15 +153,33 @@ describe('Auth Guards Unit Tests', () => {
     });
 
     it('should extract tenantId from header for super_admin', () => {
+      const orgId = randomUUID();
       const req = {
-        headers: { 'x-organization-id': 'tenant-99' },
+        headers: { 'x-organization-id': orgId },
         user: { id: 'sa', role: 'super_admin', organizationId: null },
         query: {},
       } as unknown as Request;
       const error = run(requireTenant, req);
 
       expect(error).toBeUndefined();
-      expect(req.tenantId).toBe('tenant-99');
+      expect(req.tenantId).toBe(orgId);
+    });
+
+    it.each([
+      ['a non-UUID header', { 'x-organization-id': 'tenant-99' }, {}],
+      ['a non-UUID query param', {}, { organizationId: 'tenant-99' }],
+      ['a nested query param', {}, { organizationId: { a: '1' } }],
+    ])('should reject %s from super_admin with 400', (_case, headers, query) => {
+      const req = {
+        headers,
+        user: { id: 'sa', role: 'super_admin', organizationId: null },
+        query,
+      } as unknown as Request;
+      const error = run(requireTenant, req);
+
+      expect(error?.statusCode).toBe(400);
+      expect(error?.message).toBe('Invalid organization ID format');
+      expect(req.tenantId).toBeUndefined();
     });
   });
 });

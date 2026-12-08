@@ -1,7 +1,7 @@
 import type { User } from '../users/entities/user.entity';
 import type { UserRole } from '../users/user.types';
 
-/** Identity attached to `req.user` by the `authenticate` middleware. */
+/** Identity attached to `req.user` by `JwtAuthGuard`. */
 export interface AuthUser {
   id: string;
   role: UserRole;
@@ -25,17 +25,6 @@ export interface AuthTokens {
   refreshTokenExpiresIn: number;
 }
 
-export interface RegisterInput {
-  name: string;
-  email: string;
-  password: string;
-}
-
-export interface LoginInput {
-  email: string;
-  password: string;
-}
-
 export interface AuthSuccessResult {
   user: User;
   tokens: AuthTokens;
@@ -49,12 +38,3 @@ export interface MfaRequiredResult {
 
 /** Returned by AuthService.login; either an MFA challenge or direct tokens. */
 export type LoginResult = ({ mfaRequired: false } & AuthSuccessResult) | MfaRequiredResult;
-
-export interface VerifyOtpInput {
-  tempToken: string;
-  otp: string;
-}
-
-export interface ResendOtpInput {
-  tempToken: string;
-}

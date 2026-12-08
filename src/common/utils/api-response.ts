@@ -14,12 +14,4 @@ export class ApiResponse {
       timestamp: new Date().toISOString(),
     };
   }
-
-  /** For 201 routes. */
-  public static created<T>(
-    data: T,
-    message = 'Resource created successfully',
-  ): ApiSuccessResponse<T> {
-    return this.success(data, message);
-  }
 }

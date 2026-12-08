@@ -68,7 +68,7 @@ export class UserController {
     @CurrentUser() actor: AuthUser,
   ): Promise<ApiSuccessResponse<UserView>> {
     const user = await this.userService.createUser(body, actor);
-    return ApiResponse.created(userView(user), 'User created successfully');
+    return ApiResponse.success(userView(user), 'User created successfully');
   }
 
   @Get(':id')

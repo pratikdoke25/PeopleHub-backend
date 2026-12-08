@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { DataSource, type Repository } from 'typeorm';
 import { Organization } from './entities/organization.entity';
 
-export type NewOrganization = Pick<Organization, 'name' | 'slug'>;
-export type OrganizationChanges = Partial<NewOrganization>;
+type NewOrganization = Pick<Organization, 'name' | 'slug'>;
+type OrganizationChanges = Partial<NewOrganization>;
 
 @Injectable()
 export class OrganizationRepository {

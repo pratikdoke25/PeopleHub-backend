@@ -8,7 +8,7 @@ import { BadRequestError, UnauthorizedError } from '../../common/errors/app-erro
 import { logger } from '../../common/logger/logger';
 import { TOKEN_ISSUER } from './token.service';
 
-export interface OtpSession {
+interface OtpSession {
   userId: string;
   otpHash: string;
   attempts: number;
@@ -21,11 +21,13 @@ const tempTokenClaimsSchema = z.object({
   type: z.literal('mfa_pending'),
 });
 
+const sessionKey = (jti: string): string => `otp:mfa:${jti}`;
+
 @Injectable()
 export class OtpService {
   private redisClient: Redis | null = null;
   private readonly memoryStore = new Map<string, OtpSession>();
-  // In-memory record of the last plain OTP generated for a user (for testing)
+  // The last plain OTP generated for each user; kept only in the test environment.
   private readonly lastOtpsByUser = new Map<string, string>();
 
   constructor(@Inject(appConfig.KEY) private readonly config: AppConfig) {
@@ -43,6 +45,9 @@ export class OtpService {
         lazyConnect: true,
         retryStrategy: () => null, // Don't crash on reconnection attempts
       });
+      // Failures are handled per call (memory fallback); without a listener ioredis reports
+      // every connection error as an unhandled error event.
+      this.redisClient.on('error', () => undefined);
 
       this.redisClient.connect().catch((error) => {
         logger.warn(
@@ -62,22 +67,8 @@ export class OtpService {
   public async createOtp(
     userId: string,
   ): Promise<{ tempToken: string; otp: string; expiresIn: number }> {
-    const otp = randomInt(100000, 1000000).toString();
     const jti = randomUUID();
-    const otpHash = this.hashOtp(otp);
-    const expiresAt = Date.now() + this.config.OTP_EXPIRES_IN * 1000;
-
-    const session: OtpSession = {
-      userId,
-      otpHash,
-      attempts: 0,
-      expiresAt,
-    };
-
-    await this.storeSession(jti, session, this.config.OTP_EXPIRES_IN);
-
-    // Track plain OTP for testing/inspection
-    this.lastOtpsByUser.set(userId, otp);
+    const otp = await this.issueOtp(jti, userId);
 
     const tempToken = jwt.sign(
       {
@@ -158,20 +149,7 @@ export class OtpService {
       throw new BadRequestError('Verification session has expired. Please sign in again.');
     }
 
-    const otp = randomInt(100000, 1000000).toString();
-    const otpHash = this.hashOtp(otp);
-    const expiresAt = Date.now() + this.config.OTP_EXPIRES_IN * 1000;
-
-    const updated: OtpSession = {
-      userId: claims.sub,
-      otpHash,
-      attempts: 0,
-      expiresAt,
-    };
-
-    await this.storeSession(claims.jti, updated, this.config.OTP_EXPIRES_IN);
-    this.lastOtpsByUser.set(claims.sub, otp);
-
+    const otp = await this.issueOtp(claims.jti, claims.sub);
     return { otp, expiresIn: this.config.OTP_EXPIRES_IN, userId: claims.sub };
   }
 
@@ -182,7 +160,24 @@ export class OtpService {
     return this.lastOtpsByUser.get(userId);
   }
 
-  public hashOtp(otp: string): string {
+  /** Generates a new 6-digit OTP and stores it as the session's code (attempts start at 0). */
+  private async issueOtp(jti: string, userId: string): Promise<string> {
+    const otp = randomInt(100000, 1000000).toString();
+    const session: OtpSession = {
+      userId,
+      otpHash: this.hashOtp(otp),
+      attempts: 0,
+      expiresAt: Date.now() + this.config.OTP_EXPIRES_IN * 1000,
+    };
+    await this.storeSession(jti, session, this.config.OTP_EXPIRES_IN);
+
+    if (this.config.NODE_ENV === 'test') {
+      this.lastOtpsByUser.set(userId, otp);
+    }
+    return otp;
+  }
+
+  private hashOtp(otp: string): string {
     return createHash('sha256').update(otp).digest('hex');
   }
 
@@ -217,7 +212,7 @@ export class OtpService {
   }
 
   private async storeSession(jti: string, session: OtpSession, ttlSeconds: number): Promise<void> {
-    const key = `otp:mfa:${jti}`;
+    const key = sessionKey(jti);
 
     if (this.redisClient && this.redisClient.status === 'ready') {
       try {
@@ -228,11 +223,18 @@ export class OtpService {
       }
     }
 
+    // Drop expired sessions (e.g. abandoned logins); otherwise memory would grow without limit.
+    const now = Date.now();
+    for (const [storedKey, stored] of this.memoryStore) {
+      if (stored.expiresAt <= now) {
+        this.memoryStore.delete(storedKey);
+      }
+    }
     this.memoryStore.set(key, session);
   }
 
   private async getSession(jti: string): Promise<OtpSession | null> {
-    const key = `otp:mfa:${jti}`;
+    const key = sessionKey(jti);
 
     if (this.redisClient && this.redisClient.status === 'ready') {
       try {
@@ -259,7 +261,7 @@ export class OtpService {
   }
 
   private async deleteSession(jti: string): Promise<void> {
-    const key = `otp:mfa:${jti}`;
+    const key = sessionKey(jti);
 
     if (this.redisClient && this.redisClient.status === 'ready') {
       try {

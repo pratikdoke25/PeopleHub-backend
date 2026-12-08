@@ -45,7 +45,7 @@ const envSchema = z
     BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
 
     // Redis
-    REDIS_URL: z.string().default('redis://localhost:6380/1'),
+    REDIS_URL: z.string().default('redis://localhost:6379/1'),
 
     // SMTP / Mailpit configuration
     SMTP_HOST: z.string().default('localhost'),

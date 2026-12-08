@@ -56,7 +56,7 @@ export class LocationController {
     @CurrentUser() actor: AuthUser,
   ): Promise<ApiSuccessResponse<LocationView>> {
     const location = await this.locationService.createLocation(actor, body);
-    return ApiResponse.created(locationView(location), 'Location created successfully');
+    return ApiResponse.success(locationView(location), 'Location created successfully');
   }
 
   /** Get location by ID (isolated to user's organization). */

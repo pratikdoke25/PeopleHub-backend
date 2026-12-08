@@ -1,5 +1,4 @@
 import { defineConfig } from 'vitest/config';
-import path from 'path';
 import swc from 'unplugin-swc';
 
 export default defineConfig({
@@ -30,9 +29,4 @@ export default defineConfig({
     // TypeScript transform doesn't emit; SWC does (settings are read from tsconfig.json).
     swc.vite({ module: { type: 'es6' } }),
   ],
-  resolve: {
-    alias: {
-      '@': path.resolve(import.meta.dirname, './src'),
-    },
-  },
 });

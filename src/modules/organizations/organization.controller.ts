@@ -55,7 +55,7 @@ export class OrganizationController {
     @CurrentUser() actor: AuthUser,
   ): Promise<ApiSuccessResponse<OrganizationView>> {
     const org = await this.organizationService.createOrganization(actor, body);
-    return ApiResponse.created(organizationView(org), 'Organization created successfully');
+    return ApiResponse.success(organizationView(org), 'Organization created successfully');
   }
 
   /** Get organization by ID (super admin or members of this organization). */

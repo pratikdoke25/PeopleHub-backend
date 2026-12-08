@@ -3,7 +3,7 @@ import { organizationIdSchema } from '../../organizations/dto/organization.dto';
 
 export const locationIdSchema = z.string().uuid('Invalid location ID format').meta({
   description: 'Unique location identifier (UUID)',
-  example: '99999999-8888-7777-6666-555555555555',
+  example: 'a3bb189e-8bf9-4888-9912-ace4e6543002',
 });
 
 export const locationNameSchema = z

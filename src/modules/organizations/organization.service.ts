@@ -1,11 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors/app-error';
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from '../../common/errors/app-error';
+import { isUniqueViolation } from '../../database';
 import type { AuthUser } from '../auth/auth.types';
+import type { CreateOrganizationDto, UpdateOrganizationDto } from './dto/organization.dto';
 import type { Organization } from './entities/organization.entity';
 import { OrganizationRepository } from './organization.repository';
-import type { CreateOrganizationInput, UpdateOrganizationInput } from './organization.types';
 
 const orgNotFound = (id: string) => new NotFoundError(`Organization with id '${id}' not found`);
+
+const slugTaken = (slug: string) =>
+  new ConflictError(`Organization with slug '${slug}' already exists`);
 
 const slugify = (text: string): string =>
   text
@@ -40,28 +49,34 @@ export class OrganizationService {
 
   public async createOrganization(
     actor: AuthUser,
-    input: CreateOrganizationInput,
+    input: CreateOrganizationDto,
   ): Promise<Organization> {
     if (actor.role !== 'super_admin') {
       throw new ForbiddenError('Only super administrators can create organizations');
     }
 
     const slug = input.slug?.trim().toLowerCase() || slugify(input.name);
-    const existing = await this.organizations.findBySlug(slug);
-    if (existing) {
-      throw new ConflictError(`Organization with slug '${slug}' already exists`);
+    if (!slug) {
+      // e.g. a name written entirely in non-Latin characters or punctuation
+      throw new BadRequestError('Could not generate a slug from the name; please provide a slug');
+    }
+    if (await this.organizations.findBySlug(slug)) {
+      throw slugTaken(slug);
     }
 
-    return this.organizations.create({
-      name: input.name.trim(),
-      slug,
-    });
+    try {
+      return await this.organizations.create({ name: input.name.trim(), slug });
+    } catch (error) {
+      // Another request created an organization with this slug after the check above.
+      if (isUniqueViolation(error)) throw slugTaken(slug);
+      throw error;
+    }
   }
 
   public async updateOrganization(
     actor: AuthUser,
     id: string,
-    input: UpdateOrganizationInput,
+    input: UpdateOrganizationDto,
   ): Promise<Organization> {
     if (actor.role !== 'super_admin' && actor.organizationId !== id) {
       throw orgNotFound(id);
@@ -76,14 +91,20 @@ export class OrganizationService {
     if (input.slug !== undefined) {
       slug = input.slug.trim().toLowerCase();
       if (slug !== existing.slug && (await this.organizations.findBySlug(slug))) {
-        throw new ConflictError(`Organization with slug '${slug}' already exists`);
+        throw slugTaken(slug);
       }
     }
 
-    const updated = await this.organizations.update(id, {
-      ...(input.name !== undefined && { name: input.name.trim() }),
-      ...(slug !== undefined && { slug }),
-    });
+    let updated: Organization | null;
+    try {
+      updated = await this.organizations.update(id, {
+        ...(input.name !== undefined && { name: input.name.trim() }),
+        ...(slug !== undefined && { slug }),
+      });
+    } catch (error) {
+      if (isUniqueViolation(error) && slug) throw slugTaken(slug);
+      throw error;
+    }
 
     if (!updated) {
       throw orgNotFound(id);

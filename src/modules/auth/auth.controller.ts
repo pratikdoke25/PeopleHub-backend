@@ -39,7 +39,7 @@ export class AuthController {
   @ValidateRequest(registerSchema)
   public async register(@Body() body: RegisterDto): Promise<ApiSuccessResponse<UserView>> {
     const user = await this.authService.register(body);
-    return ApiResponse.created(userView(user), 'User registered successfully');
+    return ApiResponse.success(userView(user), 'User registered successfully');
   }
 
   @Post('login')

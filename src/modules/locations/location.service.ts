@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../common/errors/app-error';
 import type { AuthUser } from '../auth/auth.types';
 import { OrganizationRepository } from '../organizations/organization.repository';
+import type { CreateLocationDto, UpdateLocationDto } from './dto/location.dto';
 import type { Location } from './entities/location.entity';
 import { LocationRepository } from './location.repository';
-import type { CreateLocationInput, UpdateLocationInput } from './location.types';
 
 const locationNotFound = (id: string) => new NotFoundError(`Location with id '${id}' not found`);
 
@@ -36,7 +36,7 @@ export class LocationService {
     return location;
   }
 
-  public async createLocation(actor: AuthUser, input: CreateLocationInput): Promise<Location> {
+  public async createLocation(actor: AuthUser, input: CreateLocationDto): Promise<Location> {
     const isSuperAdmin = actor.role === 'super_admin';
     const isOrgAdmin = actor.role === 'org_admin' || actor.role === 'admin';
 
@@ -78,7 +78,7 @@ export class LocationService {
   public async updateLocation(
     actor: AuthUser,
     id: string,
-    input: UpdateLocationInput,
+    input: UpdateLocationDto,
   ): Promise<Location> {
     const isSuperAdmin = actor.role === 'super_admin';
     const isOrgAdmin = actor.role === 'org_admin' || actor.role === 'admin';

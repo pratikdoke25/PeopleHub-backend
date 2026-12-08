@@ -1,12 +1,10 @@
 export class AppError extends Error {
   public readonly statusCode: number;
-  public readonly isOperational: boolean;
   public readonly details?: unknown;
 
-  constructor(message: string, statusCode = 500, details?: unknown, isOperational = true) {
+  constructor(message: string, statusCode = 500, details?: unknown) {
     super(message);
     this.statusCode = statusCode;
-    this.isOperational = isOperational;
     this.details = details;
 
     Object.setPrototypeOf(this, new.target.prototype);
@@ -41,11 +39,5 @@ export class NotFoundError extends AppError {
 export class ConflictError extends AppError {
   constructor(message = 'Resource already exists', details?: unknown) {
     super(message, 409, details);
-  }
-}
-
-export class InternalServerError extends AppError {
-  constructor(message = 'Internal Server Error', details?: unknown) {
-    super(message, 500, details, false);
   }
 }

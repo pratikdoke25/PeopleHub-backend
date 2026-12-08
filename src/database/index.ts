@@ -17,9 +17,13 @@ export const closeDatabase = async (): Promise<void> => {
   }
 };
 
-const UNIQUE_VIOLATION = '23505';
-
-/** True when `error` is a PostgreSQL unique-constraint violation raised by a TypeORM query. */
-export const isUniqueViolation = (error: unknown): boolean =>
+/** True when `error` is a TypeORM query error with this PostgreSQL error code. */
+const hasPgErrorCode = (error: unknown, code: string): boolean =>
   error instanceof QueryFailedError &&
-  (error.driverError as { code?: unknown } | undefined)?.code === UNIQUE_VIOLATION;
+  (error.driverError as { code?: unknown } | undefined)?.code === code;
+
+/** A unique-constraint violation (e.g. a duplicate email). */
+export const isUniqueViolation = (error: unknown): boolean => hasPgErrorCode(error, '23505');
+
+/** A foreign-key violation (e.g. a reference to an organization that doesn't exist). */
+export const isForeignKeyViolation = (error: unknown): boolean => hasPgErrorCode(error, '23503');

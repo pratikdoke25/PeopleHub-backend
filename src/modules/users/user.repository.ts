@@ -6,7 +6,7 @@ export type NewUser = Pick<User, 'name' | 'email' | 'passwordHash' | 'role'> & {
   organizationId?: string | null;
   ssoSubject?: string | null;
 };
-export type UserChanges = Partial<NewUser>;
+type UserChanges = Partial<NewUser>;
 
 @Injectable()
 export class UserRepository {
@@ -22,9 +22,8 @@ export class UserRepository {
     return this.repository.find({ where, order: { createdAt: 'ASC' } });
   }
 
-  public findById(id: string, organizationId?: string): Promise<User | null> {
-    const where: FindOptionsWhere<User> = organizationId ? { id, organizationId } : { id };
-    return this.repository.findOneBy(where);
+  public findById(id: string): Promise<User | null> {
+    return this.repository.findOneBy({ id });
   }
 
   public findByEmail(email: string): Promise<User | null> {
@@ -55,20 +54,14 @@ export class UserRepository {
   }
 
   /** Returns the updated user, or null if no user has this id. */
-  public async update(
-    id: string,
-    changes: UserChanges,
-    organizationId?: string,
-  ): Promise<User | null> {
-    const where: FindOptionsWhere<User> = organizationId ? { id, organizationId } : { id };
-    const { affected } = await this.repository.update(where, changes);
-    return affected ? this.findById(id, organizationId) : null;
+  public async update(id: string, changes: UserChanges): Promise<User | null> {
+    const { affected } = await this.repository.update({ id }, changes);
+    return affected ? this.findById(id) : null;
   }
 
   /** Returns true when a user was deleted. Their refresh tokens are removed by cascade. */
-  public async delete(id: string, organizationId?: string): Promise<boolean> {
-    const where: FindOptionsWhere<User> = organizationId ? { id, organizationId } : { id };
-    const { affected } = await this.repository.delete(where);
+  public async delete(id: string): Promise<boolean> {
+    const { affected } = await this.repository.delete({ id });
     return Boolean(affected);
   }
 }

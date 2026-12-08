@@ -6,7 +6,6 @@
   "type": "commonjs",
   "scripts": {
     "dev": "nest start --watch",
-    "clean": "rimraf dist",
     "build": "nest build",
     "start": "node dist/main.js",
     "lint": "eslint .",
@@ -79,7 +78,6 @@
     "eslint": "^9.20.1",
     "oidc-provider": "^9.15.1",
     "prettier": "^3.5.1",
-    "rimraf": "^6.0.1",
     "supertest": "^7.0.0",
     "tsx": "^4.19.3",
     "typescript": "^5.7.3",

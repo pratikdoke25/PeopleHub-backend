@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors/app-error';
 import { hashPassword } from '../../common/utils/password';
-import { isUniqueViolation } from '../../database';
+import { isForeignKeyViolation, isUniqueViolation } from '../../database';
 import type { AuthUser } from '../auth/auth.types';
 import type { User } from './entities/user.entity';
 import { UserRepository } from './user.repository';
-import type { CreateUserInput, UpdateUserInput } from './user.types';
+import type { CreateUserDto, UpdateUserDto } from './dto/user.dto';
 
 const normalizeEmail = (email: string): string => email.trim().toLowerCase();
 
@@ -13,6 +13,8 @@ const emailTaken = (email: string) =>
   new ConflictError(`User with email '${email}' already exists`);
 
 const userNotFound = (id: string) => new NotFoundError(`User with id '${id}' not found`);
+
+const orgNotFound = (id: string) => new NotFoundError(`Organization with id '${id}' not found`);
 
 /** User business rules. Returns entities; controllers render them with `user.view.ts`. */
 @Injectable()
@@ -43,7 +45,7 @@ export class UserService {
     return user;
   }
 
-  public async createUser(input: CreateUserInput, actor?: AuthUser): Promise<User> {
+  public async createUser(input: CreateUserDto, actor?: AuthUser): Promise<User> {
     const email = normalizeEmail(input.email);
 
     if (await this.users.findByEmail(email)) {
@@ -79,12 +81,13 @@ export class UserService {
     } catch (error) {
       // Another request registered the same email between the check above and the insert.
       if (isUniqueViolation(error)) throw emailTaken(email);
+      if (isForeignKeyViolation(error) && organizationId) throw orgNotFound(organizationId);
       throw error;
     }
   }
 
   /** Users may update their own profile; admins may update within their org; super admins can update anyone. */
-  public async updateUser(actor: AuthUser, id: string, input: UpdateUserInput): Promise<User> {
+  public async updateUser(actor: AuthUser, id: string, input: UpdateUserDto): Promise<User> {
     const isSuperAdmin = actor.role === 'super_admin';
     const isOrgAdmin = actor.role === 'org_admin' || actor.role === 'admin';
     const isSelf = actor.id === id;
@@ -127,6 +130,9 @@ export class UserService {
       return updated;
     } catch (error) {
       if (isUniqueViolation(error) && email) throw emailTaken(email);
+      if (isForeignKeyViolation(error) && input.organizationId) {
+        throw orgNotFound(input.organizationId);
+      }
       throw error;
     }
   }

@@ -12,5 +12,3 @@ export interface ApiErrorResponse {
   stack?: string;
   timestamp: string;
 }
-
-export type ApiResponse<T> = ApiSuccessResponse<T> | ApiErrorResponse;

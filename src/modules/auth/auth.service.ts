@@ -7,16 +7,8 @@ import { MailService } from '../mail/mail.service';
 import type { User } from '../users/entities/user.entity';
 import { UserRepository } from '../users/user.repository';
 import { UserService } from '../users/user.service';
-import type {
-  AuthSuccessResult,
-  AuthTokens,
-  LoginInput,
-  LoginResult,
-  RefreshTokenClaims,
-  RegisterInput,
-  ResendOtpInput,
-  VerifyOtpInput,
-} from './auth.types';
+import type { AuthSuccessResult, AuthTokens, LoginResult, RefreshTokenClaims } from './auth.types';
+import type { LoginDto, RegisterDto, ResendOtpDto, VerifyOtpDto } from './dto/auth.dto';
 import type { RefreshToken } from './entities/refresh-token.entity';
 import { OtpService } from './otp.service';
 import { RefreshTokenRepository, type NewRefreshToken } from './refresh-token.repository';
@@ -36,7 +28,7 @@ export class AuthService {
   ) {}
 
   /** Creates a new account with the default `user` role. */
-  public async register(input: RegisterInput): Promise<User> {
+  public async register(input: RegisterDto): Promise<User> {
     return this.userAccounts.createUser({ ...input, role: 'user' });
   }
 
@@ -44,7 +36,7 @@ export class AuthService {
    * Verifies credentials. When 2FA is active (default), generates a 6-digit OTP,
    * sends it to the user via Mailpit, and returns an MFA challenge with a temporary token.
    */
-  public async login({ email, password }: LoginInput): Promise<LoginResult> {
+  public async login({ email, password }: LoginDto): Promise<LoginResult> {
     const user = await this.users.findByEmail(email.trim().toLowerCase());
 
     // Always run a bcrypt comparison, even for unknown emails, so response timing doesn't
@@ -78,7 +70,7 @@ export class AuthService {
   /**
    * Verifies the 6-digit OTP code and issues full access and refresh tokens.
    */
-  public async verifyOtp({ tempToken, otp }: VerifyOtpInput): Promise<AuthSuccessResult> {
+  public async verifyOtp({ tempToken, otp }: VerifyOtpDto): Promise<AuthSuccessResult> {
     const userId = await this.otp.verifyOtp(tempToken, otp);
     const user = await this.users.findById(userId);
 
@@ -108,7 +100,7 @@ export class AuthService {
   /**
    * Re-sends a fresh 6-digit OTP code to the user's email via Mailpit.
    */
-  public async resendOtp({ tempToken }: ResendOtpInput): Promise<{ expiresIn: number }> {
+  public async resendOtp({ tempToken }: ResendOtpDto): Promise<{ expiresIn: number }> {
     const { otp, expiresIn, userId } = await this.otp.resendOtp(tempToken);
     const user = await this.users.findById(userId);
 

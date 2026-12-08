@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const organizationIdSchema = z.string().uuid('Invalid organization ID format').meta({
   description: 'Unique organization identifier (UUID)',
-  example: '11111111-2222-3333-4444-555555555555',
+  example: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
 });
 
 export const organizationNameSchema = z

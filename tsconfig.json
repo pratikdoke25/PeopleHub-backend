@@ -27,10 +27,7 @@
     // (Vitest). The TypeORM CLI and migration script run under tsx, which can't emit it, so every
     // @Column must still declare its database type explicitly.
     "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
-    "paths": {
-      "@/*": ["./src/*"]
-    }
+    "emitDecoratorMetadata": true
   },
   "include": ["src/**/*", "tests/**/*"],
   "exclude": ["node_modules", "dist"]

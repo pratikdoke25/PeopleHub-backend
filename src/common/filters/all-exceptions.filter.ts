@@ -13,12 +13,18 @@ import { AppError, NotFoundError } from '../errors/app-error';
 import type { ApiErrorResponse } from '../interfaces/api-response.interface';
 import { logger } from '../logger/logger';
 
+/** An error carrying a 4xx `status`, as Express and body-parser (http-errors) raise. */
+const isClientError = (err: Error): err is Error & { status: number } => {
+  const { status } = err as { status?: unknown };
+  return typeof status === 'number' && status >= 400 && status < 500;
+};
+
 /**
  * Turns every error into the standard error envelope
  * `{ success: false, message, errors?, stack?, timestamp }`.
  *
  * - `AppError` (thrown by services, guards and validation) keeps its status, message and details.
- * - Malformed JSON bodies answer 400.
+ * - Malformed JSON bodies answer 400; other request errors from Express keep their 4xx status.
  * - Anything else is unexpected: it is logged and answered with a generic 500.
  */
 @Catch()
@@ -40,12 +46,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
       statusCode = err.statusCode;
       message = err.message;
       details = err.details;
-    } else if ('type' in err && (err as { type: string }).type === 'entity.parse.failed') {
+    } else if ((err as { type?: unknown }).type === 'entity.parse.failed') {
       // Malformed JSON payload
       statusCode = 400;
       message = 'Invalid JSON payload received';
     } else if (err instanceof HttpException) {
       statusCode = err.getStatus();
+      message = err.message;
+    } else if (isClientError(err)) {
+      // Other request errors raised by Express and body-parser, e.g. 413 for a payload over the
+      // size limit or 400 for a malformed percent-encoding in a URL parameter.
+      statusCode = err.status;
       message = err.message;
     } else {
       // Unexpected internal errors

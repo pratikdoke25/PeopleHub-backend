@@ -90,6 +90,23 @@ describe('User API Integration Tests (/api/v1/users)', () => {
       expect(response.status).toBe(409);
       expect(response.body.message).toContain('already exists');
     });
+
+    it('should return 404 when the organization does not exist', async () => {
+      const superAdmin = await createUserAndLogin({ role: 'super_admin' });
+
+      const response = await request(app)
+        .post('/api/v1/users')
+        .set('Authorization', superAdmin.authHeader)
+        .send({
+          name: 'Orphan',
+          email: 'orphan@example.com',
+          password: TEST_PASSWORD,
+          organizationId: MISSING_ID,
+        });
+
+      expect(response.status).toBe(404);
+      expect(response.body.message).toBe(`Organization with id '${MISSING_ID}' not found`);
+    });
   });
 
   describe('GET /api/v1/users/me', () => {
@@ -126,6 +143,19 @@ describe('User API Integration Tests (/api/v1/users)', () => {
       expect(response.body.data).toHaveLength(2);
       for (const user of response.body.data) {
         expect(user).not.toHaveProperty('passwordHash');
+      }
+    });
+
+    it('should return 400 when a super_admin selects an organization by a non-UUID id', async () => {
+      const superAdmin = await createUserAndLogin({ role: 'super_admin' });
+
+      for (const req of [
+        request(app).get('/api/v1/users').set('x-organization-id', 'not-a-uuid'),
+        request(app).get('/api/v1/users?organizationId[a]=1'),
+      ]) {
+        const response = await req.set('Authorization', superAdmin.authHeader);
+        expect(response.status).toBe(400);
+        expect(response.body.message).toBe('Invalid organization ID format');
       }
     });
   });
@@ -225,6 +255,19 @@ describe('User API Integration Tests (/api/v1/users)', () => {
         .send({ email: 'taken@example.com' });
 
       expect(response.status).toBe(409);
+    });
+
+    it('should return 404 when a super_admin moves a user to a missing organization', async () => {
+      const superAdmin = await createUserAndLogin({ role: 'super_admin' });
+      const target = await createUserAndLogin();
+
+      const response = await request(app)
+        .patch(`/api/v1/users/${target.user.id}`)
+        .set('Authorization', superAdmin.authHeader)
+        .send({ organizationId: MISSING_ID });
+
+      expect(response.status).toBe(404);
+      expect(response.body.message).toBe(`Organization with id '${MISSING_ID}' not found`);
     });
 
     it('should return 400 when the body is empty', async () => {

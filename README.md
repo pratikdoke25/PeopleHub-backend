@@ -138,7 +138,7 @@ Available environment variables:
 | `PORT` | Port number for the HTTP server | `5000` |
 | `HOST` | Host address to bind the server | `0.0.0.0` |
 | `CORS_ORIGIN`| Allowed CORS origins (comma-separated or `*`) | `*` |
-| `LOG_LEVEL` | Logging level (`debug`, `info`, `warn`, `error`) | `debug` |
+| `LOG_LEVEL` | Logging level (`debug`, `info`, `warn`, `error`) | `info` |
 | `SWAGGER_ENABLED` | Serve API docs at `/api/docs` (`true` / `false`) | `true`, except `false` when `NODE_ENV=production` |
 | `DATABASE_URL` | PostgreSQL connection string (required outside tests) | none |
 | `DB_LOGGING` | Log every SQL query TypeORM runs (`true` / `false`) | `false` |

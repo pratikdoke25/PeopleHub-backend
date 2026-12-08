@@ -1,43 +1,22 @@
 import { env } from '../../config/env';
 
-type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+/** In increasing order of severity; messages below `LOG_LEVEL` are dropped. */
+const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
+type LogLevel = (typeof LOG_LEVELS)[number];
 
-const LOG_LEVELS: Record<LogLevel, number> = {
-  debug: 0,
-  info: 1,
-  warn: 2,
-  error: 3,
-};
+const minLevel = LOG_LEVELS.indexOf(env.LOG_LEVEL);
 
-const currentLevelPriority = LOG_LEVELS[env.LOG_LEVEL as LogLevel] ?? LOG_LEVELS.info;
-
-const formatMessage = (level: LogLevel, message: string): string => {
-  const timestamp = new Date().toISOString();
-  return `[${timestamp}] [${level.toUpperCase()}]: ${message}`;
-};
+const writer =
+  (level: LogLevel) =>
+  (message: string, ...args: unknown[]): void => {
+    if (LOG_LEVELS.indexOf(level) >= minLevel) {
+      console[level](`[${new Date().toISOString()}] [${level.toUpperCase()}]: ${message}`, ...args);
+    }
+  };
 
 export const logger = {
-  debug(message: string, ...args: unknown[]): void {
-    if (currentLevelPriority <= LOG_LEVELS.debug) {
-      console.debug(formatMessage('debug', message), ...args);
-    }
-  },
-
-  info(message: string, ...args: unknown[]): void {
-    if (currentLevelPriority <= LOG_LEVELS.info) {
-      console.info(formatMessage('info', message), ...args);
-    }
-  },
-
-  warn(message: string, ...args: unknown[]): void {
-    if (currentLevelPriority <= LOG_LEVELS.warn) {
-      console.warn(formatMessage('warn', message), ...args);
-    }
-  },
-
-  error(message: string, ...args: unknown[]): void {
-    if (currentLevelPriority <= LOG_LEVELS.error) {
-      console.error(formatMessage('error', message), ...args);
-    }
-  },
+  debug: writer('debug'),
+  info: writer('info'),
+  warn: writer('warn'),
+  error: writer('error'),
 };
