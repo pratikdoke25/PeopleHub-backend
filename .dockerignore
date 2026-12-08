@@ -1,0 +1,30 @@
+# Dependencies & build output (rebuilt inside the image)
+node_modules
+dist
+coverage
+.vitest
+
+# Secrets - never bake env files into the image
+.env
+.env.*
+!.env.example
+
+# VCS / editor / OS
+.git
+.gitignore
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Docker / docs not needed in the build context
+docker-compose*.yml
+.dockerignore
+README.md

@@ -1,0 +1,40 @@
+{
+  "realm": "peoplehub",
+  "displayName": "PeopleHub",
+  "enabled": true,
+  "loginWithEmailAllowed": true,
+  "bruteForceProtected": true,
+  "clients": [
+    {
+      "clientId": "peoplehub-api",
+      "name": "PeopleHub API",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "peoplehub-dev-client-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:5000/api/v1/auth/sso/callback"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "6c1f4b8e-2d3a-4f5b-9e7c-1a2b3c4d5e6f",
+      "username": "jane",
+      "email": "jane@peoplehub.local",
+      "emailVerified": true,
+      "firstName": "Jane",
+      "lastName": "Doe",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "jane-password", "temporary": false }]
+    }
+  ]
+}
