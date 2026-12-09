@@ -24,6 +24,24 @@ describe('API Docs Integration Tests (/api/docs)', () => {
     expect(createUser.properties.email).toMatchObject({ format: 'email' });
   });
 
+  it('should document pagination and search for list endpoints', async () => {
+    const response = await request(app).get('/api/docs/openapi.json');
+    const names = (params: { in: string; name: string }[]) =>
+      params.map((p) => `${p.in}:${p.name}`);
+
+    expect(names(response.body.paths['/api/v1/users'].get.parameters)).toEqual([
+      'query:page_no',
+      'query:page_size',
+      'query:search',
+    ]);
+    expect(names(response.body.paths['/api/v1/users/search'].post.parameters)).toEqual([
+      'header:page_no',
+      'header:page_size',
+      'header:search',
+    ]);
+    expect(response.body.components.schemas.UserListResponse.required).toContain('pagination');
+  });
+
   it('should serve the Swagger UI page', async () => {
     const response = await request(app).get('/api/docs/');
 

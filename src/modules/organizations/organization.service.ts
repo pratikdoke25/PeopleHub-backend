@@ -5,6 +5,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from '../../common/errors/app-error';
+import type { ListOptions, Page } from '../../common/pagination/pagination';
 import { isUniqueViolation } from '../../database';
 import type { AuthUser } from '../auth/auth.types';
 import type { CreateOrganizationDto, UpdateOrganizationDto } from './dto/organization.dto';
@@ -28,11 +29,14 @@ const slugify = (text: string): string =>
 export class OrganizationService {
   constructor(private readonly organizations: OrganizationRepository) {}
 
-  public async getAllOrganizations(actor: AuthUser): Promise<Organization[]> {
+  public async getAllOrganizations(
+    actor: AuthUser,
+    list: ListOptions = {},
+  ): Promise<Page<Organization>> {
     if (actor.role !== 'super_admin') {
       throw new ForbiddenError('Only super administrators can view all organizations');
     }
-    return this.organizations.findAll();
+    return this.organizations.findPage(list);
   }
 
   public async getOrganizationById(actor: AuthUser, id: string): Promise<Organization> {

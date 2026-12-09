@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors/app-error';
+import type { ListOptions, Page } from '../../common/pagination/pagination';
 import { hashPassword } from '../../common/utils/password';
 import { isForeignKeyViolation, isUniqueViolation } from '../../database';
 import type { AuthUser } from '../auth/auth.types';
@@ -21,11 +22,15 @@ const orgNotFound = (id: string) => new NotFoundError(`Organization with id '${i
 export class UserService {
   constructor(private readonly users: UserRepository) {}
 
-  public getAllUsers(actor?: AuthUser, explicitTenantId?: string): Promise<User[]> {
+  public getAllUsers(
+    actor?: AuthUser,
+    explicitTenantId?: string,
+    list: ListOptions = {},
+  ): Promise<Page<User>> {
     if (!actor || actor.role === 'super_admin') {
-      return this.users.findAll(explicitTenantId);
+      return this.users.findPage(explicitTenantId, list);
     }
-    return this.users.findAll(actor.organizationId ?? undefined);
+    return this.users.findPage(actor.organizationId ?? undefined, list);
   }
 
   public async getUserById(id: string, actor?: AuthUser): Promise<User> {

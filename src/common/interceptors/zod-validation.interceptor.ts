@@ -2,7 +2,7 @@ import type { CallHandler, ExecutionContext, NestInterceptor } from '@nestjs/com
 import type { Request } from 'express';
 import type { Observable } from 'rxjs';
 import { ZodError, type ZodType } from 'zod';
-import { BadRequestError } from '../errors/app-error';
+import { validationError } from '../errors/validation-error';
 
 /** Zod schemas for the parts of a request to validate. */
 export interface RequestValidationSchema {
@@ -50,11 +50,7 @@ export class ZodValidationInterceptor implements NestInterceptor {
       }
     } catch (error) {
       if (error instanceof ZodError) {
-        const formattedErrors = error.issues.map((err) => ({
-          field: err.path.join('.'),
-          message: err.message,
-        }));
-        throw new BadRequestError('Validation failed', formattedErrors);
+        throw validationError(error);
       }
       throw error;
     }

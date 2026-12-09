@@ -15,8 +15,8 @@ describe('UserService Unit Tests', () => {
 
   describe('getAllUsers', () => {
     it('should return all users from repository', async () => {
-      const list = [makeUser(), makeUser({ email: 'second@example.com' })];
-      users.findAll.mockResolvedValue(list);
+      const page = { items: [makeUser(), makeUser({ email: 'second@example.com' })], total: 2 };
+      users.findPage.mockResolvedValue(page);
 
       const result = await userService.getAllUsers({
         id: 'sa',
@@ -24,21 +24,23 @@ describe('UserService Unit Tests', () => {
         organizationId: null,
       });
 
-      expect(result).toBe(list);
-      expect(users.findAll).toHaveBeenCalledWith(undefined);
+      expect(result).toBe(page);
+      expect(users.findPage).toHaveBeenCalledWith(undefined, {});
     });
 
     it('should scope users by organizationId for non-super_admin', async () => {
-      const list = [makeUser({ organizationId: 'org-1' })];
-      users.findAll.mockResolvedValue(list);
+      const page = { items: [makeUser({ organizationId: 'org-1' })], total: 1 };
+      users.findPage.mockResolvedValue(page);
+      const list = { page: { no: 2, size: 10 }, search: 'jane' };
 
       const result = await userService.getAllUsers(
         { id: 'admin-1', role: 'org_admin', organizationId: 'org-1' },
         'org-1',
+        list,
       );
 
-      expect(result).toBe(list);
-      expect(users.findAll).toHaveBeenCalledWith('org-1');
+      expect(result).toBe(page);
+      expect(users.findPage).toHaveBeenCalledWith('org-1', list);
     });
   });
 

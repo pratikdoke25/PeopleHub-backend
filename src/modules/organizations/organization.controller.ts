@@ -10,8 +10,13 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { ListParams } from '../../common/decorators/list-params.decorator';
 import { ValidateRequest } from '../../common/decorators/validate-request.decorator';
-import type { ApiSuccessResponse } from '../../common/interfaces/api-response.interface';
+import type {
+  ApiPaginatedResponse,
+  ApiSuccessResponse,
+} from '../../common/interfaces/api-response.interface';
+import type { ListOptions } from '../../common/pagination/pagination';
 import { ApiResponse } from '../../common/utils/api-response';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -34,15 +39,33 @@ import { organizationListView, organizationView, type OrganizationView } from '.
 export class OrganizationController {
   constructor(private readonly organizationService: OrganizationService) {}
 
-  /** List all organizations (super admin only). */
+  /** List all organizations (super admin only); paginated and searchable via the query string. */
   @Get()
   @UseGuards(RolesGuard)
   @Roles('super_admin')
   public async getAllOrganizations(
     @CurrentUser() actor: AuthUser,
-  ): Promise<ApiSuccessResponse<OrganizationView[]>> {
-    const orgs = await this.organizationService.getAllOrganizations(actor);
-    return ApiResponse.success(organizationListView(orgs), 'Organizations retrieved successfully');
+    @ListParams() list: ListOptions,
+  ): Promise<ApiPaginatedResponse<OrganizationView>> {
+    const { items, total } = await this.organizationService.getAllOrganizations(actor, list);
+    return ApiResponse.paginated(
+      organizationListView(items),
+      total,
+      list,
+      'Organizations retrieved successfully',
+    );
+  }
+
+  /** Same as `GET /organizations`, with `page_no`, `page_size` and `search` as request headers. */
+  @Post('search')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RolesGuard)
+  @Roles('super_admin')
+  public searchOrganizations(
+    @CurrentUser() actor: AuthUser,
+    @ListParams() list: ListOptions,
+  ): Promise<ApiPaginatedResponse<OrganizationView>> {
+    return this.getAllOrganizations(actor, list);
   }
 
   /** Create new organization (super admin only). */

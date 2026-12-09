@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, type FindOptionsWhere, type Repository } from 'typeorm';
+import type { ListOptions, Page } from '../../common/pagination/pagination';
+import { findPage } from '../../database/find-page';
 import { Location } from './entities/location.entity';
 
 type NewLocation = Pick<
@@ -16,9 +18,17 @@ export class LocationRepository {
     return this.dataSource.getRepository(Location);
   }
 
-  public findAll(organizationId?: string): Promise<Location[]> {
-    const where: FindOptionsWhere<Location> = organizationId ? { organizationId } : {};
-    return this.repository.find({ where, order: { createdAt: 'ASC' } });
+  /** Locations, optionally of one organization, oldest first; `search` matches the name and address. */
+  public findPage(organizationId?: string, list: ListOptions = {}): Promise<Page<Location>> {
+    return findPage(
+      this.repository,
+      {
+        where: organizationId ? { organizationId } : {},
+        order: { createdAt: 'ASC', id: 'ASC' },
+        searchIn: ['name', 'address', 'city', 'state', 'country', 'postalCode'],
+      },
+      list,
+    );
   }
 
   public findById(id: string, organizationId?: string): Promise<Location | null> {

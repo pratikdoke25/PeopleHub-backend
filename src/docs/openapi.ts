@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { createDocument, type ZodOpenApiResponseObject } from 'zod-openapi';
+import {
+  createDocument,
+  type ZodOpenApiOperationObject,
+  type ZodOpenApiResponseObject,
+} from 'zod-openapi';
+import { listParamsSchema } from '../common/pagination/pagination';
 import {
   loginSchema,
   logoutSchema,
@@ -58,6 +63,70 @@ const bearerAuth = [{ bearerAuth: [] }];
 
 const unauthorized = errorResponse('Access token is missing, invalid or expired');
 const forbidden = errorResponse('Authenticated, but not allowed to perform this action');
+
+/**
+ * A list endpoint's two operations: `GET` takes `page_no`, `page_size` and `search` in the query
+ * string, its `POST .../search` twin takes them as request headers. Both answer the same way.
+ */
+const listOperations = (
+  operation: Pick<ZodOpenApiOperationObject, 'tags' | 'operationId' | 'summary'> & {
+    searchIn: string;
+    response: z.ZodType;
+  },
+): { list: ZodOpenApiOperationObject; search: ZodOpenApiOperationObject } => {
+  const { searchIn, response, ...common } = operation;
+  const description =
+    `Without \`page_no\` and \`page_size\` every matching record is returned. ` +
+    `\`search\` matches ${searchIn} (case-insensitive).`;
+  const responses = {
+    200: { description: 'One page of records', content: json(response) },
+    400: errorResponse('Invalid pagination or search parameters'),
+    401: unauthorized,
+    403: forbidden,
+  };
+  return {
+    list: {
+      ...common,
+      description,
+      security: bearerAuth,
+      requestParams: { query: listParamsSchema },
+      responses,
+    },
+    search: {
+      ...common,
+      operationId: `${common.operationId}Search`,
+      summary: `${common.summary} (parameters in headers)`,
+      description,
+      security: bearerAuth,
+      requestParams: { header: listParamsSchema },
+      responses,
+    },
+  };
+};
+
+const organizationList = listOperations({
+  tags: ['Organizations'],
+  operationId: 'listOrganizations',
+  summary: 'List all organizations (Super Admin only)',
+  searchIn: 'name and slug',
+  response: organizationListResponseSchema,
+});
+
+const locationList = listOperations({
+  tags: ['Locations'],
+  operationId: 'listLocations',
+  summary: 'List locations for current organization',
+  searchIn: 'name, address, city, state, country and postal code',
+  response: locationListResponseSchema,
+});
+
+const userList = listOperations({
+  tags: ['Users'],
+  operationId: 'listUsers',
+  summary: 'List users in organization',
+  searchIn: 'name and email',
+  response: userListResponseSchema,
+});
 
 export const openApiDocument = createDocument({
   openapi: '3.1.0',
@@ -278,20 +347,7 @@ export const openApiDocument = createDocument({
     },
 
     '/api/v1/organizations': {
-      get: {
-        tags: ['Organizations'],
-        operationId: 'listOrganizations',
-        summary: 'List all organizations (Super Admin only)',
-        security: bearerAuth,
-        responses: {
-          200: {
-            description: 'List of organizations',
-            content: json(organizationListResponseSchema),
-          },
-          401: unauthorized,
-          403: forbidden,
-        },
-      },
+      get: organizationList.list,
       post: {
         tags: ['Organizations'],
         operationId: 'createOrganization',
@@ -308,6 +364,7 @@ export const openApiDocument = createDocument({
       },
     },
 
+    '/api/v1/organizations/search': { post: organizationList.search },
     '/api/v1/organizations/{id}': {
       get: {
         tags: ['Organizations'],
@@ -355,17 +412,7 @@ export const openApiDocument = createDocument({
     },
 
     '/api/v1/locations': {
-      get: {
-        tags: ['Locations'],
-        operationId: 'listLocations',
-        summary: 'List locations for current organization',
-        security: bearerAuth,
-        responses: {
-          200: { description: 'List of locations', content: json(locationListResponseSchema) },
-          401: unauthorized,
-          403: forbidden,
-        },
-      },
+      get: locationList.list,
       post: {
         tags: ['Locations'],
         operationId: 'createLocation',
@@ -382,6 +429,7 @@ export const openApiDocument = createDocument({
       },
     },
 
+    '/api/v1/locations/search': { post: locationList.search },
     '/api/v1/locations/{id}': {
       get: {
         tags: ['Locations'],
@@ -441,16 +489,7 @@ export const openApiDocument = createDocument({
     },
 
     '/api/v1/users': {
-      get: {
-        tags: ['Users'],
-        operationId: 'listUsers',
-        summary: 'List users in organization',
-        security: bearerAuth,
-        responses: {
-          200: { description: 'List of users', content: json(userListResponseSchema) },
-          401: unauthorized,
-        },
-      },
+      get: userList.list,
       post: {
         tags: ['Users'],
         operationId: 'createUser',
@@ -466,6 +505,7 @@ export const openApiDocument = createDocument({
         },
       },
     },
+    '/api/v1/users/search': { post: userList.search },
     '/api/v1/users/{id}': {
       get: {
         tags: ['Users'],

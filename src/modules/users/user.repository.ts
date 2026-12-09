@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, IsNull, type FindOptionsWhere, type Repository } from 'typeorm';
+import { DataSource, IsNull, type Repository } from 'typeorm';
+import type { ListOptions, Page } from '../../common/pagination/pagination';
+import { findPage } from '../../database/find-page';
 import { User } from './entities/user.entity';
 
 export type NewUser = Pick<User, 'name' | 'email' | 'passwordHash' | 'role'> & {
@@ -17,9 +19,17 @@ export class UserRepository {
     return this.dataSource.getRepository(User);
   }
 
-  public findAll(organizationId?: string): Promise<User[]> {
-    const where: FindOptionsWhere<User> = organizationId ? { organizationId } : {};
-    return this.repository.find({ where, order: { createdAt: 'ASC' } });
+  /** Users, optionally of one organization, oldest first; `search` matches name and email. */
+  public findPage(organizationId?: string, list: ListOptions = {}): Promise<Page<User>> {
+    return findPage(
+      this.repository,
+      {
+        where: organizationId ? { organizationId } : {},
+        order: { createdAt: 'ASC', id: 'ASC' },
+        searchIn: ['name', 'email'],
+      },
+      list,
+    );
   }
 
   public findById(id: string): Promise<User | null> {

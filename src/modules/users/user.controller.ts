@@ -10,8 +10,13 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { ListParams } from '../../common/decorators/list-params.decorator';
 import { ValidateRequest } from '../../common/decorators/validate-request.decorator';
-import type { ApiSuccessResponse } from '../../common/interfaces/api-response.interface';
+import type {
+  ApiPaginatedResponse,
+  ApiSuccessResponse,
+} from '../../common/interfaces/api-response.interface';
+import type { ListOptions } from '../../common/pagination/pagination';
 import { ApiResponse } from '../../common/utils/api-response';
 import { AuthService } from '../auth/auth.service';
 import type { AuthUser } from '../auth/auth.types';
@@ -49,14 +54,28 @@ export class UserController {
 
   // The routes below are tenant-scoped.
 
+  /** Lists users, paginated and searchable with `?page_no=&page_size=&search=`. */
   @Get()
   @UseGuards(TenantGuard)
   public async getAllUsers(
     @CurrentUser() actor: AuthUser,
     @TenantId() tenantId: string | undefined,
-  ): Promise<ApiSuccessResponse<UserView[]>> {
-    const users = await this.userService.getAllUsers(actor, tenantId);
-    return ApiResponse.success(userListView(users), 'Users retrieved successfully');
+    @ListParams() list: ListOptions,
+  ): Promise<ApiPaginatedResponse<UserView>> {
+    const { items, total } = await this.userService.getAllUsers(actor, tenantId, list);
+    return ApiResponse.paginated(userListView(items), total, list, 'Users retrieved successfully');
+  }
+
+  /** Same as `GET /users`, with `page_no`, `page_size` and `search` sent as request headers. */
+  @Post('search')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(TenantGuard)
+  public searchUsers(
+    @CurrentUser() actor: AuthUser,
+    @TenantId() tenantId: string | undefined,
+    @ListParams() list: ListOptions,
+  ): Promise<ApiPaginatedResponse<UserView>> {
+    return this.getAllUsers(actor, tenantId, list);
   }
 
   @Post()

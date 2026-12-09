@@ -32,12 +32,13 @@ A clean, scalable, and production-ready backend built with **TypeScript**, **Nes
 │   ├── app.controller.ts        # GET / (API info)
 │   ├── config/                  # Zod-validated environment (env.ts) exposed via @nestjs/config (appConfig)
 │   ├── common/                  # Shared, feature-independent building blocks
-│   │   ├── decorators/          # @ValidateRequest(schema)
+│   │   ├── decorators/          # @ValidateRequest(schema), @ListParams() (pagination + search)
 │   │   ├── errors/              # AppError hierarchy (BadRequestError, NotFoundError, ...)
 │   │   ├── filters/             # AllExceptionsFilter: the standard error response
 │   │   ├── interceptors/        # ZodValidationInterceptor (request validation)
 │   │   ├── interfaces/          # Response envelope types
 │   │   ├── logger/              # Application logger + adapter for NestJS's own logs
+│   │   ├── pagination/          # page_no / page_size / search parameters and the pagination summary
 │   │   ├── middleware/          # HTTP request logger
 │   │   ├── types/               # Express request augmentation (req.user, req.tenantId)
 │   │   └── utils/               # Response envelope builder, durations, password hashing
@@ -61,6 +62,7 @@ A clean, scalable, and production-ready backend built with **TypeScript**, **Nes
 │   │   ├── database.module.ts   # Makes the DataSource injectable; closes it on shutdown
 │   │   ├── entities.ts          # Every entity registered with the data source
 │   │   ├── index.ts             # connectDatabase / closeDatabase / error helpers
+│   │   ├── find-page.ts         # findPage(): one page of records + total, with text search
 │   │   ├── migrate.ts           # Applies pending migrations (npm run db:migrate)
 │   │   └── migrations/          # Versioned schema migrations + index.ts registry
 │   ├── docs/                    # OpenAPI document, response schemas, Swagger UI router
@@ -82,7 +84,7 @@ A clean, scalable, and production-ready backend built with **TypeScript**, **Nes
 
 Each feature module follows the same layout: `<feature>.module.ts`, a controller, a service
 (business rules), a repository (TypeORM access), `entities/`, `dto/` (Zod schemas + DTO types),
-`<feature>.types.ts` (service input types) and `<feature>.view.ts` (response shapes).
+optionally `<feature>.types.ts` (shared types) and `<feature>.view.ts` (response shapes).
 
 ### How a request flows
 
@@ -370,7 +372,8 @@ The spec is generated with [`zod-openapi`](https://github.com/samchungy/zod-open
 
 | Method | Endpoint | Description | Status Code |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/users` | List all users | `200 OK` |
+| `GET` | `/api/v1/users` | List users (paginated, searchable) | `200 OK` |
+| `POST` | `/api/v1/users/search` | Same list, parameters in headers | `200 OK` |
 | `GET` | `/api/v1/users/:id` | Get user by UUID | `200 OK` / `404 Not Found` |
 | `POST` | `/api/v1/users` | Create user with validated body | `201 Created` / `400 Bad Request` |
 | `PATCH`| `/api/v1/users/:id` | Update user fields | `200 OK` / `400 Bad Request` |
@@ -390,6 +393,50 @@ Content-Type: application/json
   "role": "manager"
 }
 ```
+
+### Pagination & Search
+
+Every list endpoint (`/users`, `/organizations`, `/locations`) takes the same parameters, handled
+in one place (`@ListParams()` and `findPage()`):
+
+| Parameter | Description |
+| :--- | :--- |
+| `page_no` | Page number, from 1 |
+| `page_size` | Records per page, 1–100 (default 20 when `page_no` is given) |
+| `search` | Case-insensitive text matched against the resource's searchable fields |
+
+- `GET /api/v1/<resource>` reads them from the **query string**.
+- `POST /api/v1/<resource>/search` reads them from **request headers** (no body needed).
+- Without `page_no` and `page_size`, every matching record is returned, as before.
+- Searchable fields: users — name, email; organizations — name, slug; locations — name, address,
+  city, state, country, postal code.
+
+```http
+POST /api/v1/users/search
+Authorization: Bearer <access token>
+page_no: 2
+page_size: 10
+search: jane
+```
+
+Responses keep `data` as an array and add a `pagination` summary:
+
+```json
+{
+  "success": true,
+  "message": "Users retrieved successfully",
+  "data": [ ... ],
+  "pagination": { "pageNo": 2, "pageSize": 10, "totalItems": 42, "totalPages": 5 },
+  "timestamp": "2026-11-20T14:00:00.000Z"
+}
+```
+
+> Header names contain underscores. Nginx drops such headers unless `underscores_in_headers on;`
+> is set; check any proxy in front of the API.
+
+To make a new list endpoint paginated: give the repository method a `findPage()` call (its
+`searchIn` columns and an order ending in a unique column), add `@ListParams() list: ListOptions`
+to the controller method and answer with `ApiResponse.paginated(...)`.
 
 ---
 

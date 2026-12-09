@@ -10,8 +10,13 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { ListParams } from '../../common/decorators/list-params.decorator';
 import { ValidateRequest } from '../../common/decorators/validate-request.decorator';
-import type { ApiSuccessResponse } from '../../common/interfaces/api-response.interface';
+import type {
+  ApiPaginatedResponse,
+  ApiSuccessResponse,
+} from '../../common/interfaces/api-response.interface';
+import type { ListOptions } from '../../common/pagination/pagination';
 import { ApiResponse } from '../../common/utils/api-response';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -41,9 +46,26 @@ export class LocationController {
   public async getAllLocations(
     @CurrentUser() actor: AuthUser,
     @TenantId() tenantId: string | undefined,
-  ): Promise<ApiSuccessResponse<LocationView[]>> {
-    const locations = await this.locationService.getAllLocations(actor, tenantId);
-    return ApiResponse.success(locationListView(locations), 'Locations retrieved successfully');
+    @ListParams() list: ListOptions,
+  ): Promise<ApiPaginatedResponse<LocationView>> {
+    const { items, total } = await this.locationService.getAllLocations(actor, tenantId, list);
+    return ApiResponse.paginated(
+      locationListView(items),
+      total,
+      list,
+      'Locations retrieved successfully',
+    );
+  }
+
+  /** Same as `GET /locations`, with `page_no`, `page_size` and `search` sent as request headers. */
+  @Post('search')
+  @HttpCode(HttpStatus.OK)
+  public searchLocations(
+    @CurrentUser() actor: AuthUser,
+    @TenantId() tenantId: string | undefined,
+    @ListParams() list: ListOptions,
+  ): Promise<ApiPaginatedResponse<LocationView>> {
+    return this.getAllLocations(actor, tenantId, list);
   }
 
   /** Create location (org admin within tenant, or super admin specifying organizationId). */

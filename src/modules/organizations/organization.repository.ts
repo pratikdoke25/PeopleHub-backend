@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, type Repository } from 'typeorm';
+import type { ListOptions, Page } from '../../common/pagination/pagination';
+import { findPage } from '../../database/find-page';
 import { Organization } from './entities/organization.entity';
 
 type NewOrganization = Pick<Organization, 'name' | 'slug'>;
@@ -13,8 +15,13 @@ export class OrganizationRepository {
     return this.dataSource.getRepository(Organization);
   }
 
-  public findAll(): Promise<Organization[]> {
-    return this.repository.find({ order: { createdAt: 'ASC' } });
+  /** Organizations, oldest first; `search` matches name and slug. */
+  public findPage(list: ListOptions = {}): Promise<Page<Organization>> {
+    return findPage(
+      this.repository,
+      { order: { createdAt: 'ASC', id: 'ASC' }, searchIn: ['name', 'slug'] },
+      list,
+    );
   }
 
   public findById(id: string): Promise<Organization | null> {

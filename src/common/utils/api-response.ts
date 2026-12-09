@@ -1,4 +1,8 @@
-import type { ApiSuccessResponse } from '../interfaces/api-response.interface';
+import type {
+  ApiPaginatedResponse,
+  ApiSuccessResponse,
+} from '../interfaces/api-response.interface';
+import { paginationMeta, type ListOptions } from '../pagination/pagination';
 
 /**
  * Builds the standard success envelope `{ success, message, data, timestamp }` that controllers
@@ -11,6 +15,22 @@ export class ApiResponse {
       success: true,
       message,
       data,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  /** The envelope of a list endpoint: one page of `data` plus a `pagination` summary. */
+  public static paginated<T>(
+    data: T[],
+    total: number,
+    list: ListOptions,
+    message: string,
+  ): ApiPaginatedResponse<T> {
+    return {
+      success: true,
+      message,
+      data,
+      pagination: paginationMeta(list, total),
       timestamp: new Date().toISOString(),
     };
   }

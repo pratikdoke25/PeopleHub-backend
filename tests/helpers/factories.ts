@@ -43,7 +43,7 @@ export const makeUniqueViolationError = (): QueryFailedError =>
 
 export const createUserRepositoryMock = () => {
   const mock = {
-    findAll: vi.fn(),
+    findPage: vi.fn(),
     findById: vi.fn(),
     findByEmail: vi.fn(),
     create: vi.fn(),

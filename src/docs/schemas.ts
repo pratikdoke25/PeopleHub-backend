@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { PaginationMeta } from '../common/pagination/pagination';
 import type { HealthStatus } from '../modules/health/health.service';
 import type { AuthTokens } from '../modules/auth/auth.types';
 import type { LoginView, MfaRequiredView, TokensView } from '../modules/auth/auth.view';
@@ -89,6 +90,28 @@ const successEnvelope = <T extends z.ZodType>(data: T, exampleMessage: string) =
     timestamp,
   });
 
+const paginationSchema = z
+  .object({
+    pageNo: z.int().positive().meta({ description: 'Page returned', example: 1 }),
+    pageSize: z.int().nonnegative().meta({
+      description: 'Records per page (all matching records when no page was requested)',
+      example: 20,
+    }),
+    totalItems: z.int().nonnegative().meta({ description: 'Records matching', example: 42 }),
+    totalPages: z.int().nonnegative().meta({ example: 3 }),
+  })
+  .meta({ id: 'Pagination' }) satisfies z.ZodType<PaginationMeta>;
+
+/** The `ApiPaginatedResponse` envelope: a page of `item` records plus `pagination`. */
+const paginatedEnvelope = <T extends z.ZodType>(item: T, exampleMessage: string) =>
+  z.object({
+    success: z.literal(true),
+    message: z.string().meta({ example: exampleMessage }),
+    data: z.array(item),
+    pagination: paginationSchema,
+    timestamp,
+  });
+
 export const healthResponseSchema = successEnvelope(healthStatusSchema, 'Service is healthy').meta({
   id: 'HealthResponse',
 });
@@ -97,8 +120,8 @@ export const userResponseSchema = successEnvelope(userSchema, 'User retrieved su
   id: 'UserResponse',
 });
 
-export const userListResponseSchema = successEnvelope(
-  z.array(userSchema),
+export const userListResponseSchema = paginatedEnvelope(
+  userSchema,
   'Users retrieved successfully',
 ).meta({ id: 'UserListResponse' });
 
@@ -107,8 +130,8 @@ export const organizationResponseSchema = successEnvelope(
   'Organization retrieved successfully',
 ).meta({ id: 'OrganizationResponse' });
 
-export const organizationListResponseSchema = successEnvelope(
-  z.array(organizationSchema),
+export const organizationListResponseSchema = paginatedEnvelope(
+  organizationSchema,
   'Organizations retrieved successfully',
 ).meta({ id: 'OrganizationListResponse' });
 
@@ -117,8 +140,8 @@ export const locationResponseSchema = successEnvelope(
   'Location retrieved successfully',
 ).meta({ id: 'LocationResponse' });
 
-export const locationListResponseSchema = successEnvelope(
-  z.array(locationSchema),
+export const locationListResponseSchema = paginatedEnvelope(
+  locationSchema,
   'Locations retrieved successfully',
 ).meta({ id: 'LocationListResponse' });
 

@@ -141,7 +141,7 @@ describe('SSO API Integration Tests (/api/v1/auth/sso)', () => {
 
       expect(second.status).toBe(200);
       expect(second.body.data.user.id).toBe(first.body.data.user.id);
-      expect(await userRepository.findAll()).toHaveLength(1);
+      expect((await userRepository.findPage()).total).toBe(1);
     });
 
     it('should issue a refresh token that rotates like any other session', async () => {
@@ -231,7 +231,7 @@ describe('SSO API Integration Tests (/api/v1/auth/sso)', () => {
         'Your SSO account has no verified email address',
       );
       expect(redirect.searchParams.has('code')).toBe(false);
-      expect(await userRepository.findAll()).toHaveLength(0);
+      expect((await userRepository.findPage()).total).toBe(0);
     });
 
     it('should refuse an email already linked to a different SSO account', async () => {
@@ -264,7 +264,7 @@ describe('SSO API Integration Tests (/api/v1/auth/sso)', () => {
       await expect(sso.finishLogin('?code=c&state=s', loginId)).rejects.toThrow(
         'No PeopleHub account exists for this email',
       );
-      expect(await userRepository.findAll()).toHaveLength(0);
+      expect((await userRepository.findPage()).total).toBe(0);
     });
   });
 

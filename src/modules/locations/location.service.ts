@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../common/errors/app-error';
+import type { ListOptions, Page } from '../../common/pagination/pagination';
 import type { AuthUser } from '../auth/auth.types';
 import { OrganizationRepository } from '../organizations/organization.repository';
 import type { CreateLocationDto, UpdateLocationDto } from './dto/location.dto';
@@ -15,16 +16,20 @@ export class LocationService {
     private readonly organizations: OrganizationRepository,
   ) {}
 
-  public async getAllLocations(actor: AuthUser, explicitTenantId?: string): Promise<Location[]> {
+  public async getAllLocations(
+    actor: AuthUser,
+    explicitTenantId?: string,
+    list: ListOptions = {},
+  ): Promise<Page<Location>> {
     if (actor.role === 'super_admin') {
-      return this.locations.findAll(explicitTenantId);
+      return this.locations.findPage(explicitTenantId, list);
     }
 
     if (!actor.organizationId) {
       throw new ForbiddenError('User is not assigned to an organization');
     }
 
-    return this.locations.findAll(actor.organizationId);
+    return this.locations.findPage(actor.organizationId, list);
   }
 
   public async getLocationById(actor: AuthUser, id: string): Promise<Location> {
