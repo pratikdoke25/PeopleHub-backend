@@ -7,6 +7,8 @@ declare global {
       user?: AuthUser;
       /** Set by `TenantGuard` for tenant-scoped operations. */
       tenantId?: string;
+      /** Correlation request ID set by `requestIdMiddleware`. */
+      requestId?: string;
     }
   }
 }

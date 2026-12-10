@@ -51,6 +51,11 @@ export const createUserSchema = {
       email: userEmailSchema,
       password: passwordSchema,
       role: userRoleSchema.optional(),
+      roleId: z.string().uuid().optional().nullable(),
+      username: z.string().trim().min(2).max(80).optional().nullable(),
+      displayName: z.string().trim().min(2).max(150).optional(),
+      phone: z.string().trim().max(30).optional(),
+      isActive: z.boolean().optional(),
       organizationId: z.string().uuid().optional().nullable(),
     })
     .meta({
@@ -68,6 +73,11 @@ export const updateUserSchema = {
       name: userNameSchema.optional(),
       email: userEmailSchema.optional(),
       role: userRoleSchema.optional(),
+      roleId: z.string().uuid().optional().nullable(),
+      username: z.string().trim().min(2).max(80).optional().nullable(),
+      displayName: z.string().trim().min(2).max(150).optional(),
+      phone: z.string().trim().max(30).optional(),
+      isActive: z.boolean().optional(),
       organizationId: z.string().uuid().optional().nullable(),
     })
     .refine((data) => Object.keys(data).length > 0, {

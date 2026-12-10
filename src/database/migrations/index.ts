@@ -2,6 +2,7 @@ import type { MigrationInterface } from 'typeorm';
 import { InitialSchema1795176398144 } from './1795176398144-InitialSchema';
 import { MultiTenantSchema1795513953809 } from './1795513953809-MultiTenantSchema';
 import { AddUserSso1795587475671 } from './1795587475671-AddUserSso';
+import { PeopleHubFullSchema1795600000000 } from './1795600000000-PeopleHubFullSchema';
 
 /**
  * Every migration, oldest first.
@@ -14,4 +15,5 @@ export const migrations: (new () => MigrationInterface)[] = [
   InitialSchema1795176398144,
   MultiTenantSchema1795513953809,
   AddUserSso1795587475671,
+  PeopleHubFullSchema1795600000000,
 ];

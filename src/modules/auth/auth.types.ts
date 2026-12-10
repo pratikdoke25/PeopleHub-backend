@@ -6,6 +6,8 @@ export interface AuthUser {
   id: string;
   role: UserRole;
   organizationId: string | null;
+  sessionId?: string;
+  tokenVersion?: number;
 }
 
 /** Verified claims of a refresh token. */
@@ -13,6 +15,8 @@ export interface RefreshTokenClaims {
   userId: string;
   tokenId: string;
   familyId: string;
+  sessionId?: string;
+  tokenVersion?: number;
 }
 
 export interface AuthTokens {
@@ -34,6 +38,8 @@ export interface MfaRequiredResult {
   mfaRequired: true;
   tempToken: string;
   expiresIn: number;
+  challengeId?: string;
+  mfaMethod?: 'email_otp' | 'totp';
 }
 
 /** Returned by AuthService.login; either an MFA challenge or direct tokens. */

@@ -5,6 +5,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    hookTimeout: 30000,
+    maxWorkers: 4,
     // Fixed values so tests never depend on the local .env (dotenv doesn't override these).
     env: {
       NODE_ENV: 'test',

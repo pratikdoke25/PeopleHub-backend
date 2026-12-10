@@ -23,7 +23,10 @@
     "db:migrate:status": "npm run typeorm -- migration:show -d src/database/data-source.ts",
     "db:migration:generate": "npm run typeorm -- migration:generate -d src/database/data-source.ts --pretty",
     "db:migration:create": "npm run typeorm -- migration:create",
-    "db:create-admin": "nest start --entryFile scripts/create-admin"
+    "db:create-admin": "nest start --entryFile scripts/create-admin",
+    "db:bootstrap": "tsx src/scripts/bootstrap.ts",
+    "worker:outbox": "tsx src/scripts/process-outbox.ts",
+    "worker:digest": "tsx src/scripts/queue-weekly-digest.ts"
   },
   "keywords": [
     "nodejs",

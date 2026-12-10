@@ -6,13 +6,53 @@ import {
 } from 'zod-openapi';
 import { listParamsSchema } from '../common/pagination/pagination';
 import {
+  changePasswordSchema,
+  forgotPasswordSchema,
   loginSchema,
   logoutSchema,
+  mfaConfirmSchema,
+  mfaDisableSchema,
+  mfaVerifySchema,
   refreshTokenSchema,
   registerSchema,
   resendOtpSchema,
+  resetPasswordSchema,
+  updateProfileSchema,
   verifyOtpSchema,
 } from '../modules/auth/dto/auth.dto';
+import {
+  createDepartmentSchema,
+  updateDepartmentSchema,
+} from '../modules/departments/dto/department.dto';
+import {
+  createEmployeeSchema,
+  updateEmployeeSchema,
+} from '../modules/employees/dto/employee.dto';
+import {
+  checkInSchema,
+  checkOutSchema,
+  createAttendanceSchema,
+  updateAttendanceSchema,
+} from '../modules/attendance/dto/attendance.dto';
+import {
+  createLeaveBalanceSchema,
+  createLeaveRequestSchema,
+  createLeaveTypeSchema,
+  reviewLeaveRequestSchema,
+  updateLeaveBalanceSchema,
+  updateLeaveTypeSchema,
+} from '../modules/leaves/dto/leaves.dto';
+import { updateNotificationPreferencesSchema } from '../modules/notifications/dto/notification.dto';
+import {
+  createCompensationSchema,
+  createPayrollRunSchema,
+  recordPaymentSchema,
+} from '../modules/payroll/dto/payroll.dto';
+import {
+  createRoleSchema,
+  replacePermissionOverridesSchema,
+  updateRoleSchema,
+} from '../modules/rbac/dto/rbac.dto';
 import { ssoExchangeSchema } from '../modules/sso/dto/sso.dto';
 import {
   createLocationSchema,
@@ -23,6 +63,7 @@ import {
   createOrganizationSchema,
   organizationIdParamSchema,
   updateOrganizationSchema,
+  updateOrganizationSettingsSchema,
 } from '../modules/organizations/dto/organization.dto';
 import {
   createUserSchema,
@@ -31,6 +72,8 @@ import {
 } from '../modules/users/dto/user.dto';
 import {
   errorResponseSchema,
+  genericListSuccessSchema,
+  genericSuccessSchema,
   healthResponseSchema,
   locationListResponseSchema,
   locationResponseSchema,
@@ -153,6 +196,14 @@ export const openApiDocument = createDocument({
     { name: 'Organizations', description: 'Organization management (Super Admin only)' },
     { name: 'Locations', description: 'Multi-tenant location management' },
     { name: 'Users', description: 'User management (requires authentication)' },
+    { name: 'RBAC', description: 'Roles, grants, permissions and user overrides' },
+    { name: 'Departments', description: 'Department directory' },
+    { name: 'Employees', description: 'Employee directory and private documents' },
+    { name: 'Attendance', description: 'Clock-in/out and manual attendance management' },
+    { name: 'Leaves', description: 'Leave types, balances, requests and approvals' },
+    { name: 'Payroll', description: 'Compensations, payroll runs and payslip PDFs' },
+    { name: 'Reporting', description: 'Scoped dashboard and CSV exports' },
+    { name: 'Notifications', description: 'In-app notifications and email preferences' },
   ],
   components: {
     securitySchemes: {
@@ -552,6 +603,571 @@ export const openApiDocument = createDocument({
           403: forbidden,
           404: errorResponse('User not found'),
         },
+      },
+    },
+    '/api/v1/users/{id}/permission-overrides': {
+      put: {
+        tags: ['RBAC'],
+        operationId: 'replaceUserPermissionOverrides',
+        summary: 'Replace user module permission overrides (Super Admin only)',
+        security: bearerAuth,
+        requestParams: { path: replacePermissionOverridesSchema.params },
+        requestBody: { required: true, content: json(replacePermissionOverridesSchema.body) },
+        responses: {
+          200: { description: 'Overrides updated', content: json(genericSuccessSchema) },
+          401: unauthorized,
+          403: forbidden,
+        },
+      },
+    },
+    '/api/v1/auth/profile': {
+      get: {
+        tags: ['Auth'],
+        operationId: 'getProfile',
+        summary: 'Get current user profile',
+        security: bearerAuth,
+        responses: { 200: { description: 'Profile', content: json(userResponseSchema) }, 401: unauthorized },
+      },
+      patch: {
+        tags: ['Auth'],
+        operationId: 'updateProfile',
+        summary: 'Update safe profile fields',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(updateProfileSchema.body) },
+        responses: { 200: { description: 'Profile updated', content: json(userResponseSchema) }, 401: unauthorized },
+      },
+    },
+    '/api/v1/auth/password/forgot': {
+      post: {
+        tags: ['Auth'],
+        operationId: 'forgotPassword',
+        summary: 'Request password reset email',
+        requestBody: { required: true, content: json(forgotPasswordSchema.body) },
+        responses: { 200: { description: 'Accepted', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/auth/password/reset': {
+      post: {
+        tags: ['Auth'],
+        operationId: 'resetPassword',
+        summary: 'Reset password using token',
+        requestBody: { required: true, content: json(resetPasswordSchema.body) },
+        responses: { 200: { description: 'Password reset', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/auth/password/change': {
+      post: {
+        tags: ['Auth'],
+        operationId: 'changePassword',
+        summary: 'Change current password',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(changePasswordSchema.body) },
+        responses: { 200: { description: 'Password changed', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/auth/sessions': {
+      get: {
+        tags: ['Auth'],
+        operationId: 'listSessions',
+        summary: 'List own auth sessions',
+        security: bearerAuth,
+        responses: { 200: { description: 'Sessions', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/auth/sessions/{id}': {
+      delete: {
+        tags: ['Auth'],
+        operationId: 'revokeSession',
+        summary: 'Revoke one own auth session',
+        security: bearerAuth,
+        responses: { 204: { description: 'Session revoked' } },
+      },
+    },
+    '/api/v1/auth/mfa/setup': {
+      post: {
+        tags: ['Auth'],
+        operationId: 'setupMfa',
+        summary: 'Initiate TOTP MFA enrollment',
+        security: bearerAuth,
+        responses: { 200: { description: 'TOTP secret + otpauth URI', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/auth/mfa/confirm': {
+      post: {
+        tags: ['Auth'],
+        operationId: 'confirmMfa',
+        summary: 'Confirm TOTP MFA enrollment and receive recovery codes',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(mfaConfirmSchema.body) },
+        responses: { 200: { description: 'MFA confirmed', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/auth/mfa/disable': {
+      post: {
+        tags: ['Auth'],
+        operationId: 'disableMfa',
+        summary: 'Disable TOTP MFA',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(mfaDisableSchema.body) },
+        responses: { 200: { description: 'MFA disabled', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/auth/mfa/verify': {
+      post: {
+        tags: ['Auth'],
+        operationId: 'verifyMfa',
+        summary: 'Verify TOTP MFA challenge',
+        requestBody: { required: true, content: json(mfaVerifySchema.body) },
+        responses: { 200: { description: 'Authenticated', content: json(loginResponseSchema) } },
+      },
+    },
+    '/api/v1/organization': {
+      get: {
+        tags: ['Organizations'],
+        operationId: 'getOrganizationSettings',
+        summary: 'Get current organization settings',
+        security: bearerAuth,
+        responses: { 200: { description: 'Organization settings', content: json(genericSuccessSchema) } },
+      },
+      patch: {
+        tags: ['Organizations'],
+        operationId: 'updateOrganizationSettings',
+        summary: 'Update current organization settings',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(updateOrganizationSettingsSchema.body) },
+        responses: { 200: { description: 'Settings updated', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/permissions': {
+      get: {
+        tags: ['RBAC'],
+        operationId: 'getPermissionCatalogue',
+        summary: 'Get module permission catalogue',
+        security: bearerAuth,
+        responses: { 200: { description: 'Catalogue', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/roles': {
+      get: {
+        tags: ['RBAC'],
+        operationId: 'listRoles',
+        summary: 'List roles for current organization',
+        security: bearerAuth,
+        responses: { 200: { description: 'Roles', content: json(genericSuccessSchema) } },
+      },
+      post: {
+        tags: ['RBAC'],
+        operationId: 'createRole',
+        summary: 'Create a custom role',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(createRoleSchema.body) },
+        responses: { 201: { description: 'Role created', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/roles/{id}': {
+      get: {
+        tags: ['RBAC'],
+        operationId: 'getRole',
+        summary: 'Get role by ID',
+        security: bearerAuth,
+        responses: { 200: { description: 'Role', content: json(genericSuccessSchema) } },
+      },
+      patch: {
+        tags: ['RBAC'],
+        operationId: 'updateRole',
+        summary: 'Update custom role',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(updateRoleSchema.body) },
+        responses: { 200: { description: 'Role updated', content: json(genericSuccessSchema) } },
+      },
+      delete: {
+        tags: ['RBAC'],
+        operationId: 'deleteRole',
+        summary: 'Delete unused custom role',
+        security: bearerAuth,
+        responses: { 204: { description: 'Role deleted' } },
+      },
+    },
+    '/api/v1/departments': {
+      get: {
+        tags: ['Departments'],
+        operationId: 'listDepartments',
+        summary: 'List departments',
+        security: bearerAuth,
+        responses: { 200: { description: 'Departments', content: json(genericListSuccessSchema) } },
+      },
+      post: {
+        tags: ['Departments'],
+        operationId: 'createDepartment',
+        summary: 'Create department',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(createDepartmentSchema.body) },
+        responses: { 201: { description: 'Created', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/departments/{id}': {
+      get: {
+        tags: ['Departments'],
+        operationId: 'getDepartment',
+        summary: 'Get department',
+        security: bearerAuth,
+        responses: { 200: { description: 'Department', content: json(genericSuccessSchema) } },
+      },
+      patch: {
+        tags: ['Departments'],
+        operationId: 'updateDepartment',
+        summary: 'Update department',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(updateDepartmentSchema.body) },
+        responses: { 200: { description: 'Updated', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/departments/{id}/employees': {
+      get: {
+        tags: ['Departments'],
+        operationId: 'listDepartmentEmployees',
+        summary: 'List employees in department',
+        security: bearerAuth,
+        responses: { 200: { description: 'Employees', content: json(genericListSuccessSchema) } },
+      },
+    },
+    '/api/v1/employees/me': {
+      get: {
+        tags: ['Employees'],
+        operationId: 'getMyEmployeeProfile',
+        summary: 'Get own employee profile',
+        security: bearerAuth,
+        responses: { 200: { description: 'Employee profile', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/employees': {
+      get: {
+        tags: ['Employees'],
+        operationId: 'listEmployees',
+        summary: 'List employees within scope',
+        security: bearerAuth,
+        responses: { 200: { description: 'Employees', content: json(genericListSuccessSchema) } },
+      },
+      post: {
+        tags: ['Employees'],
+        operationId: 'createEmployee',
+        summary: 'Create employee',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(createEmployeeSchema.body) },
+        responses: { 201: { description: 'Created', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/employees/{id}': {
+      get: {
+        tags: ['Employees'],
+        operationId: 'getEmployee',
+        summary: 'Get employee by ID',
+        security: bearerAuth,
+        responses: { 200: { description: 'Employee', content: json(genericSuccessSchema) } },
+      },
+      patch: {
+        tags: ['Employees'],
+        operationId: 'updateEmployee',
+        summary: 'Update employee',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(updateEmployeeSchema.body) },
+        responses: { 200: { description: 'Updated', content: json(genericSuccessSchema) } },
+      },
+      delete: {
+        tags: ['Employees'],
+        operationId: 'archiveEmployee',
+        summary: 'Archive employee and disable linked access',
+        security: bearerAuth,
+        responses: { 204: { description: 'Archived' } },
+      },
+    },
+    '/api/v1/attendance': {
+      get: {
+        tags: ['Attendance'],
+        operationId: 'listAttendance',
+        summary: 'List attendance records within scope',
+        security: bearerAuth,
+        responses: { 200: { description: 'Records', content: json(genericListSuccessSchema) } },
+      },
+      post: {
+        tags: ['Attendance'],
+        operationId: 'createManualAttendance',
+        summary: 'Create manual attendance record',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(createAttendanceSchema.body) },
+        responses: { 201: { description: 'Created', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/attendance/check-in': {
+      post: {
+        tags: ['Attendance'],
+        operationId: 'attendanceCheckIn',
+        summary: 'Clock in',
+        security: bearerAuth,
+        requestBody: { required: false, content: json(checkInSchema.body) },
+        responses: { 201: { description: 'Checked in', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/attendance/check-out': {
+      post: {
+        tags: ['Attendance'],
+        operationId: 'attendanceCheckOut',
+        summary: 'Clock out',
+        security: bearerAuth,
+        requestBody: { required: false, content: json(checkOutSchema.body) },
+        responses: { 200: { description: 'Checked out', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/attendance/summary': {
+      get: {
+        tags: ['Attendance'],
+        operationId: 'attendanceSummary',
+        summary: 'Attendance summary',
+        security: bearerAuth,
+        responses: { 200: { description: 'Summary', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/attendance/{id}': {
+      patch: {
+        tags: ['Attendance'],
+        operationId: 'updateManualAttendance',
+        summary: 'Correct attendance record',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(updateAttendanceSchema.body) },
+        responses: { 200: { description: 'Updated', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/leave-types': {
+      get: {
+        tags: ['Leaves'],
+        operationId: 'listLeaveTypes',
+        summary: 'List leave types',
+        security: bearerAuth,
+        responses: { 200: { description: 'Leave types', content: json(genericListSuccessSchema) } },
+      },
+      post: {
+        tags: ['Leaves'],
+        operationId: 'createLeaveType',
+        summary: 'Create leave type',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(createLeaveTypeSchema.body) },
+        responses: { 201: { description: 'Created', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/leave-types/{id}': {
+      patch: {
+        tags: ['Leaves'],
+        operationId: 'updateLeaveType',
+        summary: 'Update leave type',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(updateLeaveTypeSchema.body) },
+        responses: { 200: { description: 'Updated', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/leave-balances': {
+      get: {
+        tags: ['Leaves'],
+        operationId: 'listLeaveBalances',
+        summary: 'List leave balances',
+        security: bearerAuth,
+        responses: { 200: { description: 'Leave balances', content: json(genericListSuccessSchema) } },
+      },
+      post: {
+        tags: ['Leaves'],
+        operationId: 'createLeaveBalance',
+        summary: 'Create leave balance allocation',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(createLeaveBalanceSchema.body) },
+        responses: { 201: { description: 'Allocated', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/leave-balances/{id}': {
+      patch: {
+        tags: ['Leaves'],
+        operationId: 'updateLeaveBalance',
+        summary: 'Update leave balance allocation',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(updateLeaveBalanceSchema.body) },
+        responses: { 200: { description: 'Updated', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/leave-requests': {
+      get: {
+        tags: ['Leaves'],
+        operationId: 'listLeaveRequests',
+        summary: 'List leave requests',
+        security: bearerAuth,
+        responses: { 200: { description: 'Requests', content: json(genericListSuccessSchema) } },
+      },
+      post: {
+        tags: ['Leaves'],
+        operationId: 'createLeaveRequest',
+        summary: 'Submit leave request',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(createLeaveRequestSchema.body) },
+        responses: { 201: { description: 'Submitted', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/leave-requests/{id}/approve': {
+      post: {
+        tags: ['Leaves'],
+        operationId: 'approveLeaveRequest',
+        summary: 'Approve leave request',
+        security: bearerAuth,
+        requestBody: { required: false, content: json(reviewLeaveRequestSchema.body) },
+        responses: { 200: { description: 'Approved', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/leave-requests/{id}/reject': {
+      post: {
+        tags: ['Leaves'],
+        operationId: 'rejectLeaveRequest',
+        summary: 'Reject leave request',
+        security: bearerAuth,
+        requestBody: { required: false, content: json(reviewLeaveRequestSchema.body) },
+        responses: { 200: { description: 'Rejected', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/leave-requests/{id}/cancel': {
+      post: {
+        tags: ['Leaves'],
+        operationId: 'cancelLeaveRequest',
+        summary: 'Cancel own pending leave request',
+        security: bearerAuth,
+        responses: { 200: { description: 'Cancelled', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/compensations': {
+      get: {
+        tags: ['Payroll'],
+        operationId: 'listCompensations',
+        summary: 'List effective-dated compensations',
+        security: bearerAuth,
+        responses: { 200: { description: 'Compensations', content: json(genericListSuccessSchema) } },
+      },
+      post: {
+        tags: ['Payroll'],
+        operationId: 'createCompensation',
+        summary: 'Create effective-dated compensation',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(createCompensationSchema.body) },
+        responses: { 201: { description: 'Created', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/payroll-runs': {
+      get: {
+        tags: ['Payroll'],
+        operationId: 'listPayrollRuns',
+        summary: 'List payroll runs',
+        security: bearerAuth,
+        responses: { 200: { description: 'Payroll runs', content: json(genericListSuccessSchema) } },
+      },
+      post: {
+        tags: ['Payroll'],
+        operationId: 'createPayrollRun',
+        summary: 'Create draft payroll run',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(createPayrollRunSchema.body) },
+        responses: { 201: { description: 'Created', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/payroll-runs/{id}/calculate': {
+      post: {
+        tags: ['Payroll'],
+        operationId: 'calculatePayrollRun',
+        summary: 'Calculate payroll run',
+        security: bearerAuth,
+        responses: { 200: { description: 'Calculated', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/payroll-runs/{id}/finalize': {
+      post: {
+        tags: ['Payroll'],
+        operationId: 'finalizePayrollRun',
+        summary: 'Finalize payroll run',
+        security: bearerAuth,
+        responses: { 200: { description: 'Finalized', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/payroll-runs/{id}/record-payment': {
+      post: {
+        tags: ['Payroll'],
+        operationId: 'recordPayrollPayment',
+        summary: 'Record payroll payment',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(recordPaymentSchema.body) },
+        responses: { 200: { description: 'Paid', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/payslips': {
+      get: {
+        tags: ['Payroll'],
+        operationId: 'listPayslips',
+        summary: 'List finalized/paid payslips',
+        security: bearerAuth,
+        responses: { 200: { description: 'Payslips', content: json(genericListSuccessSchema) } },
+      },
+    },
+    '/api/v1/payslips/{id}/download': {
+      get: {
+        tags: ['Payroll'],
+        operationId: 'downloadPayslipPdf',
+        summary: 'Download payslip PDF',
+        security: bearerAuth,
+        responses: { 200: { description: 'PDF file' } },
+      },
+    },
+    '/api/v1/dashboard': {
+      get: {
+        tags: ['Reporting'],
+        operationId: 'getDashboard',
+        summary: 'Get scoped dashboard metrics',
+        security: bearerAuth,
+        responses: { 200: { description: 'Dashboard', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/reports/{kind}': {
+      get: {
+        tags: ['Reporting'],
+        operationId: 'getReport',
+        summary: 'Generate scoped report',
+        security: bearerAuth,
+        responses: { 200: { description: 'Report', content: json(genericSuccessSchema) } },
+      },
+    },
+    '/api/v1/reports/{kind}/export': {
+      get: {
+        tags: ['Reporting'],
+        operationId: 'exportReportCsv',
+        summary: 'Export scoped report as CSV',
+        security: bearerAuth,
+        responses: { 200: { description: 'CSV file' } },
+      },
+    },
+    '/api/v1/notifications': {
+      get: {
+        tags: ['Notifications'],
+        operationId: 'listNotifications',
+        summary: 'List own notifications',
+        security: bearerAuth,
+        responses: { 200: { description: 'Notifications', content: json(genericListSuccessSchema) } },
+      },
+    },
+    '/api/v1/notification-preferences': {
+      get: {
+        tags: ['Notifications'],
+        operationId: 'getNotificationPreferences',
+        summary: 'Get own notification preferences',
+        security: bearerAuth,
+        responses: { 200: { description: 'Preferences', content: json(genericSuccessSchema) } },
+      },
+      patch: {
+        tags: ['Notifications'],
+        operationId: 'updateNotificationPreferences',
+        summary: 'Update own notification preferences',
+        security: bearerAuth,
+        requestBody: { required: true, content: json(updateNotificationPreferencesSchema.body) },
+        responses: { 200: { description: 'Updated', content: json(genericSuccessSchema) } },
       },
     },
   },

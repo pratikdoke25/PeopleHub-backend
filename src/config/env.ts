@@ -42,7 +42,12 @@ const envSchema = z
     JWT_REFRESH_SECRET: jwtSecret('JWT_REFRESH_SECRET'),
     JWT_ACCESS_EXPIRES_IN: duration('15m'),
     JWT_REFRESH_EXPIRES_IN: duration('7d'),
+    JWT_SESSION_EXPIRES_IN: duration('8h'),
+    JWT_REMEMBER_SESSION_EXPIRES_IN: duration('7d'),
     BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
+    MFA_ENCRYPTION_KEY: z.string().min(16).optional(),
+    STORAGE_ROOT: z.string().default('./storage'),
+    APP_URL: z.string().default('http://localhost:5000'),
 
     // Redis
     REDIS_URL: z.string().default('redis://localhost:6379/1'),

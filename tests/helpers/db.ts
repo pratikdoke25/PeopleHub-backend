@@ -29,7 +29,36 @@ export const setupTestDatabase = (): void => {
   });
 
   beforeEach(async () => {
-    await AppDataSource.query('TRUNCATE TABLE refresh_tokens, users CASCADE');
+    await AppDataSource.query(`
+      TRUNCATE TABLE
+        audit_events,
+        email_messages,
+        notifications,
+        notification_preferences,
+        payroll_lines,
+        payroll_items,
+        payroll_runs,
+        compensation_lines,
+        compensations,
+        leave_requests,
+        leave_balances,
+        leave_types,
+        attendance_records,
+        employee_documents,
+        employees,
+        departments,
+        mfa_challenges,
+        password_reset_tokens,
+        auth_sessions,
+        permission_overrides,
+        refresh_tokens,
+        users,
+        role_grants,
+        roles,
+        locations,
+        organizations
+      CASCADE
+    `);
   });
 
   afterAll(async () => {

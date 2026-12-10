@@ -8,8 +8,11 @@ import {
   Param,
   Patch,
   Post,
+  Put,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { ListParams } from '../../common/decorators/list-params.decorator';
 import { ValidateRequest } from '../../common/decorators/validate-request.decorator';
 import type {
@@ -27,6 +30,12 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { TenantGuard } from '../auth/guards/tenant.guard';
 import {
+  replacePermissionOverridesSchema,
+  type ReplacePermissionOverridesDto,
+} from '../rbac/dto/rbac.dto';
+import { RbacService } from '../rbac/rbac.service';
+import { roleGrantView, type RoleGrantView } from '../rbac/rbac.view';
+import {
   createUserSchema,
   updateUserSchema,
   userIdParamSchema,
@@ -43,6 +52,7 @@ export class UserController {
   constructor(
     private readonly userService: UserService,
     private readonly authService: AuthService,
+    private readonly rbacService: RbacService,
   ) {}
 
   /** Current user profile; accessible without an organization. Declared before `:id`. */
@@ -101,6 +111,18 @@ export class UserController {
     return ApiResponse.success(userView(user), 'User retrieved successfully');
   }
 
+  @Put(':id')
+  @UseGuards(TenantGuard)
+  @ValidateRequest(updateUserSchema)
+  public async replaceUser(
+    @Param('id') id: string,
+    @Body() body: UpdateUserDto,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<ApiSuccessResponse<UserView>> {
+    const user = await this.userService.updateUser(actor, id, body);
+    return ApiResponse.success(userView(user), 'User updated successfully');
+  }
+
   /** Self-or-admin and role-change rules are enforced in UserService.updateUser. */
   @Patch(':id')
   @UseGuards(TenantGuard)
@@ -121,5 +143,44 @@ export class UserController {
   @ValidateRequest(userIdParamSchema)
   public async deleteUser(@Param('id') id: string, @CurrentUser() actor: AuthUser): Promise<void> {
     await this.userService.deleteUser(id, actor);
+  }
+
+  @Get(':id/permission-overrides')
+  @UseGuards(TenantGuard, RolesGuard)
+  @Roles('super_admin', 'org_admin', 'admin')
+  @ValidateRequest(userIdParamSchema)
+  public async getPermissionOverrides(
+    @Param('id') id: string,
+    @CurrentUser() actor: AuthUser,
+    @TenantId() tenantId: string | undefined,
+  ): Promise<ApiSuccessResponse<RoleGrantView[]>> {
+    const overrides = await this.rbacService.getUserOverrides(actor, id, tenantId);
+    return ApiResponse.success(
+      overrides.map(roleGrantView),
+      'Permission overrides retrieved successfully',
+    );
+  }
+
+  @Put(':id/permission-overrides')
+  @UseGuards(TenantGuard)
+  @ValidateRequest(replacePermissionOverridesSchema)
+  public async replacePermissionOverrides(
+    @Param('id') id: string,
+    @Body() body: ReplacePermissionOverridesDto,
+    @CurrentUser() actor: AuthUser,
+    @TenantId() tenantId: string | undefined,
+    @Req() req: Request,
+  ): Promise<ApiSuccessResponse<RoleGrantView[]>> {
+    const overrides = await this.rbacService.replaceUserOverrides(
+      actor,
+      id,
+      body,
+      tenantId,
+      req.requestId,
+    );
+    return ApiResponse.success(
+      overrides.map(roleGrantView),
+      'Permission overrides updated successfully',
+    );
   }
 }

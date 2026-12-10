@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import {
   BadRequestError,
   ConflictError,
@@ -6,9 +6,15 @@ import {
   NotFoundError,
 } from '../../common/errors/app-error';
 import type { ListOptions, Page } from '../../common/pagination/pagination';
+import { AuditService } from '../../common/services/audit.service';
 import { isUniqueViolation } from '../../database';
 import type { AuthUser } from '../auth/auth.types';
-import type { CreateOrganizationDto, UpdateOrganizationDto } from './dto/organization.dto';
+import { RbacRepository } from '../rbac/rbac.repository';
+import type {
+  CreateOrganizationDto,
+  UpdateOrganizationDto,
+  UpdateOrganizationSettingsDto,
+} from './dto/organization.dto';
 import type { Organization } from './entities/organization.entity';
 import { OrganizationRepository } from './organization.repository';
 
@@ -25,9 +31,18 @@ const slugify = (text: string): string =>
     .replace(/[\s_-]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
+const timeToMinutes = (t: string): number => {
+  const [h = '0', m = '0'] = t.split(':');
+  return Number(h) * 60 + Number(m);
+};
+
 @Injectable()
 export class OrganizationService {
-  constructor(private readonly organizations: OrganizationRepository) {}
+  constructor(
+    private readonly organizations: OrganizationRepository,
+    @Optional() private readonly rbac?: RbacRepository,
+    @Optional() private readonly audit?: AuditService,
+  ) {}
 
   public async getAllOrganizations(
     actor: AuthUser,
@@ -51,6 +66,80 @@ export class OrganizationService {
     return org;
   }
 
+  public async getCurrentSettings(actor: AuthUser, tenantId?: string): Promise<Organization> {
+    const id = actor.role === 'super_admin' ? (tenantId ?? actor.organizationId) : actor.organizationId;
+    if (!id) {
+      throw new ForbiddenError('Organization context is required');
+    }
+    const org = await this.organizations.findById(id);
+    if (!org) {
+      throw orgNotFound(id);
+    }
+    return org;
+  }
+
+  public async updateCurrentSettings(
+    actor: AuthUser,
+    tenantId: string | undefined,
+    input: UpdateOrganizationSettingsDto,
+    requestId?: string,
+  ): Promise<Organization> {
+    const existing = await this.getCurrentSettings(actor, tenantId);
+    const nextStart = input.shiftStart ?? existing.shiftStart;
+    const nextEnd = input.shiftEnd ?? existing.shiftEnd;
+    const nextBreak = input.breakMinutes ?? existing.breakMinutes;
+
+    const shiftDuration = timeToMinutes(nextEnd) - timeToMinutes(nextStart);
+    if (shiftDuration <= 0) {
+      throw new BadRequestError('shiftEnd must be later than shiftStart');
+    }
+    if (nextBreak >= shiftDuration) {
+      throw new BadRequestError('breakMinutes must be shorter than total shift duration');
+    }
+
+    if (input.timezone !== undefined) {
+      try {
+        Intl.DateTimeFormat(undefined, { timeZone: input.timezone });
+      } catch {
+        throw new BadRequestError(`Invalid timezone '${input.timezone}'`);
+      }
+    }
+
+    const updated = await this.organizations.update(existing.id, {
+      ...(input.name !== undefined && { name: input.name }),
+      ...(input.industry !== undefined && { industry: input.industry }),
+      ...(input.email !== undefined && { email: input.email }),
+      ...(input.phone !== undefined && { phone: input.phone }),
+      ...(input.address !== undefined && { address: input.address }),
+      ...(input.timezone !== undefined && { timezone: input.timezone }),
+      ...(input.managerScope !== undefined && { managerScope: input.managerScope }),
+      ...(input.shiftStart !== undefined && { shiftStart: input.shiftStart }),
+      ...(input.shiftEnd !== undefined && { shiftEnd: input.shiftEnd }),
+      ...(input.breakMinutes !== undefined && { breakMinutes: input.breakMinutes }),
+      ...(input.lateGraceMinutes !== undefined && { lateGraceMinutes: input.lateGraceMinutes }),
+      ...(input.workingDays !== undefined && { workingDays: input.workingDays }),
+      ...(input.payrollCurrency !== undefined && { payrollCurrency: input.payrollCurrency }),
+    });
+
+    if (!updated) {
+      throw orgNotFound(existing.id);
+    }
+
+    if (this.audit) {
+      await this.audit.record({
+        organizationId: existing.id,
+        actorId: actor.id,
+        action: 'organization.settings_updated',
+        targetType: 'organization',
+        targetId: existing.id,
+        details: { updatedFields: Object.keys(input) },
+        requestId,
+      });
+    }
+
+    return updated;
+  }
+
   public async createOrganization(
     actor: AuthUser,
     input: CreateOrganizationDto,
@@ -61,7 +150,6 @@ export class OrganizationService {
 
     const slug = input.slug?.trim().toLowerCase() || slugify(input.name);
     if (!slug) {
-      // e.g. a name written entirely in non-Latin characters or punctuation
       throw new BadRequestError('Could not generate a slug from the name; please provide a slug');
     }
     if (await this.organizations.findBySlug(slug)) {
@@ -69,9 +157,12 @@ export class OrganizationService {
     }
 
     try {
-      return await this.organizations.create({ name: input.name.trim(), slug });
+      const org = await this.organizations.create({ name: input.name.trim(), slug });
+      if (this.rbac) {
+        await this.rbac.ensureOrganizationDefaultRoles(org.id);
+      }
+      return org;
     } catch (error) {
-      // Another request created an organization with this slug after the check above.
       if (isUniqueViolation(error)) throw slugTaken(slug);
       throw error;
     }

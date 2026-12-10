@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { appConfig, type AppConfig } from '../../config/app.config';
 
 export interface HealthStatus {
@@ -15,7 +16,10 @@ export interface HealthStatus {
 
 @Injectable()
 export class HealthService {
-  constructor(@Inject(appConfig.KEY) private readonly config: AppConfig) {}
+  constructor(
+    @Inject(appConfig.KEY) private readonly config: AppConfig,
+    private readonly dataSource: DataSource,
+  ) {}
 
   public getHealthStatus(): HealthStatus {
     const memoryUsage = process.memoryUsage();
@@ -31,5 +35,10 @@ export class HealthService {
         heapUsed: `${Math.round(memoryUsage.heapUsed / 1024 / 1024)} MB`,
       },
     };
+  }
+
+  public async checkReadiness(): Promise<{ status: 'ready'; database: 'connected' }> {
+    await this.dataSource.query('SELECT 1');
+    return { status: 'ready', database: 'connected' };
   }
 }

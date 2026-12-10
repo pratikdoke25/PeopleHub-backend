@@ -5,7 +5,26 @@ import { findPage } from '../../database/find-page';
 import { Organization } from './entities/organization.entity';
 
 type NewOrganization = Pick<Organization, 'name' | 'slug'>;
-type OrganizationChanges = Partial<NewOrganization>;
+type OrganizationChanges = Partial<
+  Pick<
+    Organization,
+    | 'name'
+    | 'slug'
+    | 'industry'
+    | 'email'
+    | 'phone'
+    | 'address'
+    | 'timezone'
+    | 'isActive'
+    | 'managerScope'
+    | 'shiftStart'
+    | 'shiftEnd'
+    | 'breakMinutes'
+    | 'lateGraceMinutes'
+    | 'workingDays'
+    | 'payrollCurrency'
+  >
+>;
 
 @Injectable()
 export class OrganizationRepository {

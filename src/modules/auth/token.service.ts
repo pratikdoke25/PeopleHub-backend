@@ -10,12 +10,12 @@ import { UnauthorizedError } from '../../common/errors/app-error';
 export const TOKEN_ISSUER = 'peoplehub-api';
 const ALGORITHM = 'HS256';
 
-// Expected claims. Tokens are also checked against these after signature verification, so a
-// token of the wrong type (e.g. a refresh token sent as an access token) is rejected.
 const accessTokenClaims = z.object({
   sub: z.uuid(),
   role: z.enum(USER_ROLES),
   orgId: z.string().uuid().nullable().optional(),
+  sid: z.string().uuid().optional(),
+  tv: z.number().int().nonnegative().optional(),
   type: z.literal('access'),
 });
 
@@ -23,6 +23,8 @@ const refreshTokenClaims = z.object({
   sub: z.uuid(),
   jti: z.uuid(),
   fam: z.uuid(),
+  sid: z.string().uuid().optional(),
+  tv: z.number().int().nonnegative().optional(),
   type: z.literal('refresh'),
 });
 
@@ -32,7 +34,13 @@ export class TokenService {
 
   public signAccessToken(user: AuthUser): string {
     return jwt.sign(
-      { role: user.role, orgId: user.organizationId ?? null, type: 'access' },
+      {
+        role: user.role,
+        orgId: user.organizationId ?? null,
+        ...(user.sessionId !== undefined && { sid: user.sessionId }),
+        ...(user.tokenVersion !== undefined && { tv: user.tokenVersion }),
+        type: 'access',
+      },
       this.config.JWT_ACCESS_SECRET,
       {
         algorithm: ALGORITHM,
@@ -51,17 +59,38 @@ export class TokenService {
       accessTokenClaims,
       'Access token',
     );
-    return { id: claims.sub, role: claims.role, organizationId: claims.orgId ?? null };
+    return {
+      id: claims.sub,
+      role: claims.role,
+      organizationId: claims.orgId ?? null,
+      ...(claims.sid !== undefined && { sessionId: claims.sid }),
+      ...(claims.tv !== undefined && { tokenVersion: claims.tv }),
+    };
   }
 
-  public signRefreshToken({ userId, tokenId, familyId }: RefreshTokenClaims): string {
-    return jwt.sign({ type: 'refresh', fam: familyId }, this.config.JWT_REFRESH_SECRET, {
-      algorithm: ALGORITHM,
-      expiresIn: this.config.JWT_REFRESH_EXPIRES_IN,
-      subject: userId,
-      jwtid: tokenId,
-      issuer: TOKEN_ISSUER,
-    });
+  public signRefreshToken({
+    userId,
+    tokenId,
+    familyId,
+    sessionId,
+    tokenVersion,
+  }: RefreshTokenClaims): string {
+    return jwt.sign(
+      {
+        type: 'refresh',
+        fam: familyId,
+        ...(sessionId !== undefined && { sid: sessionId }),
+        ...(tokenVersion !== undefined && { tv: tokenVersion }),
+      },
+      this.config.JWT_REFRESH_SECRET,
+      {
+        algorithm: ALGORITHM,
+        expiresIn: this.config.JWT_REFRESH_EXPIRES_IN,
+        subject: userId,
+        jwtid: tokenId,
+        issuer: TOKEN_ISSUER,
+      },
+    );
   }
 
   /**
@@ -79,7 +108,13 @@ export class TokenService {
       'Refresh token',
       options.ignoreExpiration,
     );
-    return { userId: claims.sub, tokenId: claims.jti, familyId: claims.fam };
+    return {
+      userId: claims.sub,
+      tokenId: claims.jti,
+      familyId: claims.fam,
+      ...(claims.sid !== undefined && { sessionId: claims.sid }),
+      ...(claims.tv !== undefined && { tokenVersion: claims.tv }),
+    };
   }
 
   /** SHA-256 hash stored in the database instead of the raw refresh token. */

@@ -227,3 +227,13 @@ export const tokenResponseSchema = successEnvelope(
   z.object({ tokens: authTokensSchema }) satisfies z.ZodType<TokensView>,
   'Tokens refreshed successfully',
 ).meta({ id: 'TokenResponse' });
+
+export const genericSuccessSchema = successEnvelope(
+  z.record(z.string(), z.unknown()),
+  'Success',
+).meta({ id: 'GenericSuccessResponse' });
+
+export const genericListSuccessSchema = paginatedEnvelope(
+  z.record(z.string(), z.unknown()),
+  'Retrieved successfully',
+).meta({ id: 'GenericListResponse' });

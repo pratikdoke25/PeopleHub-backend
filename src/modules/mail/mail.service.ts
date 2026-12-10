@@ -21,6 +21,8 @@ interface SentMailRecord {
   to: string;
   name: string;
   otp: string;
+  subject?: string;
+  body?: string;
   sentAt: Date;
 }
 
@@ -139,9 +141,44 @@ export class MailService {
     }
   }
 
+  /**
+   * Sends a generic transactional email via SMTP (or records in-memory in test mode).
+   */
+  public async sendEmail(options: {
+    to: string;
+    subject: string;
+    text: string;
+    html?: string;
+  }): Promise<void> {
+    if (this.config.NODE_ENV === 'test' || !this.transporter) {
+      this.sentMails.push({
+        to: options.to,
+        name: options.to,
+        otp: '',
+        subject: options.subject,
+        body: options.text,
+        sentAt: new Date(),
+      });
+      return;
+    }
+
+    await this.transporter.sendMail({
+      from: this.config.SMTP_FROM,
+      to: options.to,
+      subject: options.subject,
+      text: options.text,
+      ...(options.html && { html: options.html }),
+    });
+  }
+
   /** Returns the last sent OTP email (useful in test assertions). */
   public getLastSentMail(): SentMailRecord | undefined {
     return this.sentMails[this.sentMails.length - 1];
+  }
+
+  /** Returns all sent emails recorded in test mode. */
+  public getSentMails(): readonly SentMailRecord[] {
+    return this.sentMails;
   }
 
   /** Clears the recorded emails. */

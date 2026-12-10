@@ -6,9 +6,24 @@ import { User } from './entities/user.entity';
 
 export type NewUser = Pick<User, 'name' | 'email' | 'passwordHash' | 'role'> & {
   organizationId?: string | null;
+  roleId?: string | null;
+  username?: string | null;
+  displayName?: string;
+  phone?: string;
+  isActive?: boolean;
+  isStaff?: boolean;
+  isSuperuser?: boolean;
   ssoSubject?: string | null;
 };
-type UserChanges = Partial<NewUser>;
+type UserChanges = Partial<NewUser> & {
+  lastLogin?: Date | null;
+  tokenVersion?: number;
+  mfaSecret?: string;
+  mfaPendingSecret?: string;
+  mfaEnabled?: boolean;
+  mfaLastCounter?: string;
+  recoveryCodes?: string[];
+};
 
 @Injectable()
 export class UserRepository {
@@ -37,7 +52,14 @@ export class UserRepository {
   }
 
   public findByEmail(email: string): Promise<User | null> {
-    return this.repository.findOneBy({ email });
+    return this.repository.findOneBy({ email: email.trim().toLowerCase() });
+  }
+
+  public findByUsername(username: string): Promise<User | null> {
+    return this.repository
+      .createQueryBuilder('u')
+      .where('lower(u.username) = lower(:username)', { username: username.trim() })
+      .getOne();
   }
 
   /** Finds the user linked to an identity provider account (OIDC `sub` claim). */
@@ -60,7 +82,12 @@ export class UserRepository {
 
   /** Inserts the user and returns it with its generated id and timestamps. */
   public create(data: NewUser): Promise<User> {
-    return this.repository.save(this.repository.create(data));
+    return this.repository.save(
+      this.repository.create({
+        ...data,
+        displayName: data.displayName ?? data.name,
+      }),
+    );
   }
 
   /** Returns the updated user, or null if no user has this id. */

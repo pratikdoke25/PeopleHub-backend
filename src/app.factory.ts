@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { NestLoggerAdapter } from './common/logger/nest-logger.adapter';
+import { requestIdMiddleware } from './common/middleware/request-id.middleware';
 import { requestLogger } from './common/middleware/request-logger.middleware';
 import { appConfig, type AppConfig } from './config/app.config';
 import { createDocsRouter } from './docs/docs.router';
@@ -27,7 +28,8 @@ export const createApp = async (): Promise<NestExpressApplication> => {
   // Parse query strings like Express 4 did (nested objects/arrays); Express 5 defaults to 'simple'.
   app.set('query parser', 'extended');
 
-  // Security middleware
+  // Security & correlation middleware
+  app.use(requestIdMiddleware);
   app.use(helmet());
 
   // CORS configuration
